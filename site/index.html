@@ -185,6 +185,12 @@ button.mcell { cursor: pointer; } button.mcell:hover { background: var(--soft); 
 .evq { display: grid; gap: 2px; } .evq h2 { font-size: 1.12rem; } .evq .muted { font-size: .8rem; }
 .chdesc { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; font-size: .9rem; line-height: 1.55; max-width: 92ch; }
 .chdesc p { margin: 0; } .chdesc .lead { color: var(--fg); } .chdesc .sum { color: var(--muted); } .chdesc b { color: var(--fg); font-weight: 600; }
+.mgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.mgrid details.mrow > summary { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 96px; padding: 7px 0; font-size: .86rem; } .mgrid details.mrow > summary .val { font-size: .82rem; color: var(--muted); } .mgrid svg.spark { width: 96px; height: 24px; }
+.tagrid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; align-items: start; } .tagrid > .stack { gap: 10px; } .tagrid .taitem { padding: 9px 0; font-size: .86rem; }
+.tarow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .tarow .seg button { padding: 3px 9px; }
+.slines { display: grid; gap: 4px; } .sline { border-left: 3px solid var(--line); padding: 2px 10px; font-size: .86rem; }
+@media (max-width: 1000px) { .mgrid, .tagrid { grid-template-columns: minmax(0, 1fr); } }
 .zbrush { position: absolute; top: 0; bottom: 28px; z-index: 6; pointer-events: none; background: color-mix(in srgb, var(--blue) 16%, transparent); border-left: 1px solid color-mix(in srgb, var(--blue) 60%, transparent); border-right: 1px solid color-mix(in srgb, var(--blue) 60%, transparent); }
 details.evdesc > summary { list-style: none; cursor: pointer; color: var(--muted); font-size: .86rem; } details.evdesc > summary::-webkit-details-marker { display: none; }
 .coin.on { border-color: var(--fg); box-shadow: inset 0 0 0 1px var(--fg); }
@@ -416,33 +422,27 @@ footer a { color: inherit; }
   </section>
 
   <section id="ta" role="tabpanel" aria-labelledby="tab-ta" class="stack"  hidden>
-    <div class="ptitle"><h1>Teknisk analyse</h1></div>
     <div class="stack"  id="ta-in"><p class="muted">Henter …</p></div>
   </section>
 
   <section id="fng" role="tabpanel" aria-labelledby="tab-fng" class="stack"  hidden>
-    <div class="ptitle"><h1>Sentiment · Fear &amp; Greed</h1></div>
     <div class="stack"  id="fng-in"><p class="muted">Henter …</p></div>
   </section>
 
   <section id="makro" role="tabpanel" aria-labelledby="tab-makro" class="stack"  hidden>
-    <div class="ptitle"><h1>Makro</h1></div>
     <div class="stack"  id="makro-in"><p class="muted">Henter …</p></div>
   </section>
 
   <section id="syklus" role="tabpanel" aria-labelledby="tab-syklus" class="stack"  hidden>
-    <div class="ptitle"><h1>Bitcoin-syklus</h1></div>
     <div id="rp-in"></div>
     <div class="stack"  id="syklus-in"><p class="muted">Henter …</p></div>
   </section>
 
   <section id="hendelser" role="tabpanel" aria-labelledby="tab-hendelser" class="stack"  hidden>
-    <div class="ptitle"><h1>Historikk · hva skjedde etter?</h1></div>
     <div class="stack"  id="hendelser-in"><p class="muted">Henter …</p></div>
   </section>
 
   <section id="historikk" role="tabpanel" aria-labelledby="tab-historikk" class="stack"  hidden>
-    <div class="ptitle"><h1>Scenarioer</h1></div>
     <div class="stack" style="gap:10px">
       <div class="seg" id="hs-coins" role="group" aria-label="Velg coin"></div>
       <div class="seg" id="hs-hz" role="group" aria-label="Velg tidsrom"></div>

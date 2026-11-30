@@ -448,7 +448,7 @@
     redraw();
     const hc = S.ev === 'halving' ? halvCard(m, S.a, A) : null;
     if (!box._l) { box._l = 1; box.addEventListener('redraw', ev2 => { ev2.stopPropagation(); if (box._rd) box._rd(); }); } box._rd = redraw;
-    if (!cur) head.remove(); box.replaceChildren(gc, ...(cur ? [head] : []), stc, tl, cslot, ...(hc ? [hc] : []), lc, el('div', 'note', 'Historikk viser hva som skjedde – ikke hva som vil skje. Ikke kjøps- eller salgsråd.'));
+    if (!cur) head.remove(); box.replaceChildren(gc, ...(cur ? [head] : []), stc, tl, cslot, ...(hc ? [hc] : []), lc);
   }
   // teksten under grafen (som hos IntoTheCryptoverse): hva hendelsen er, og hva som skjedde de tidligere gangene – bare tall fra dataene
   const TITLE = { halving: 'halveringen', fed_first_hike: 'første renteheving', fed_first_cut: 'første rentekutt', fed_last_hike: 'siste renteheving', thanksgiving: 'Thanksgiving', black_friday: 'Black Friday', christmas: 'julaften', newyear: 'nyttår', easter: 'påske', crypto_etf: 'at krypto-ETF-ene startet', election_day: 'valgdagen i USA', midterm_day: 'midtvalget i USA' };

@@ -63,8 +63,11 @@
       cyc.append(el('b', null, `Hvis syklusen gjentar seg: ${cl.map(x => price(px * x.v)).join(' eller ')} om ${lab()}.`), document.createTextNode(` ${n} er nå ${months} måneder etter forrige Bitcoin-halvering (april 2024). På samme tidspunkt i ${cl.length === 1 ? 'forrige syklus' : 'de forrige syklusene'} (${when}) ble utviklingen de neste ${lab()} ${res}. ` +
         (bigDrop ? `Men denne syklusen er allerede annerledes: da hadde ${n} falt ${bigDrop} fra toppen – nå bare ${pa(C.now.dd)}. ` : '') +
         `Det finnes bare ${cl.length === 1 ? 'én tidligere syklus' : 'to tidligere sykluser'} i dataene våre, og i testen ble spennet smalere med syklusen, men det bommet oftere (omtrent 7 mot 8 av 10). Derfor er syklusen vist som et eksempel, ikke brukt i spennet.`)); }
-    const out = [head, sub, scen, ...(tr ? [tr] : []), ...(cyc ? [cyc] : []), trust, dir];
-    if (S.hz >= 180) out.push(el('div', 'note', `Langt frem (${lab()}) er spennet mest usikkert. I testen havnet kursen oftere under spennet enn den skulle – særlig etter de store oppgangene i 2021. Regn med at et dårlig utfall kan bli verre enn tallet over.`));
+    // kort: bare hovedtallene synlige; forklaringene (trend, syklus, retning, usikkerhet) samlet i én sammenleggbar seksjon
+    const lines = el('div', 'slines'); for (const [x, c] of [[tr, '--orange'], [cyc, '--purple']]) if (x) { const l = el('div', 'sline'); l.style.borderLeftColor = css(c); l.append(x.firstChild.cloneNode(true)); lines.append(l); }
+    const more = el('details', 'more'), mi = el('div', 'in'); more.append(el('summary', null, 'Hvordan lese dette'), mi);
+    const out = [head, sub, scen, ...(lines.childElementCount ? [lines] : []), trust, more]; mi.append(...[tr, cyc, dir].filter(Boolean));
+    if (S.hz >= 180) mi.append(el('div', 'note', `Langt frem (${lab()}) er spennet mest usikkert. I testen havnet kursen oftere under spennet enn den skulle – særlig etter de store oppgangene i 2021. Regn med at et dårlig utfall kan bli verre enn tallet over.`));
     const fan = el('div', 'fan'); box.replaceChildren(...out.slice(0, 3), fan, ...out.slice(3)); drawFan(fan, C, px, b);
   }
   function drawFan(box, C, px, slope) {
@@ -119,10 +122,10 @@
   function drawTrack(D, C) {
     const box = document.getElementById('hs-track'), n = names()[S.sym] || S.sym, Hs = C.track && C.track[S.hz] ? S.hz : [90, 30, 365].find(h => C.track && C.track[h]);
     if (!Hs) { box.replaceChildren(); return; } const L = C.track[Hs].filter(r => r[5] != null), Hl = HZ.find(x => x[0] === Hs)[1], DAY = 864e5;
-    const out = [el('h2', null, 'Har dette stemt før?')];
+    const out = [el('h3', null, 'Har dette stemt før?')];
     if (!L.length) { out.push(el('p', 'muted', 'Ingen ferdige tester ennå for dette tidsrommet.')); box.replaceChildren(...out); return; }
     const hit = L.filter(r => r[5] >= r[2] && r[5] <= r[4]).length, over = L.filter(r => r[5] > r[4]).length, under = L.filter(r => r[5] < r[2]).length;
-    out.push(el('p', null, `Hver uke de siste par årene regnet vi ut spennet for ${n} ${Hl} frem – med bare det vi visste den dagen. Det grå båndet viser spennet, den svarte linja hva kursen faktisk ble. Kursen havnet innenfor ${hit} av ${L.length} ganger (${ofTen(hit / L.length)}), over ${over} ganger og under ${under} ganger.`));
+    out.push(el('p', 'muted small', `Hver uke de siste par årene regnet vi ut spennet for ${n} ${Hl} frem – med bare det vi visste den dagen. Det grå båndet viser spennet, den svarte linja hva kursen faktisk ble. Kursen havnet innenfor ${hit} av ${L.length} ganger (${ofTen(hit / L.length)}), over ${over} ganger og under ${under} ganger.`));
     if (Hs !== S.hz) out.push(el('p', 'muted small', `Viser ${Hl}, fordi treffrekorden lagres for 1 måned, 3 måneder og 1 år.`));
     const wrap = el('div', 'fan'); out.push(wrap); box.replaceChildren(...out);
     if (typeof d3 === 'undefined') return;

@@ -132,7 +132,7 @@
       .forEach(([a, b]) => { const li = el('li'); li.append(el('b', null, a + ': '), document.createTextNode(b)); ul.append(li); });
     gi.append(ul, el('p', 'muted small', 'Reglene er faste og laget på forhånd. Et svingpunkt er først kjent 5 lys (3 på ukegraf) etter at det skjedde, så strukturen kommer alltid litt etter. «Før» regnes på samme coin og tidsramme med bare data som var kjent da.'));
     const rd = el('details', 'more'); rd.id = 'ta-rules-d'; rd.append(el('summary', null, 'Kortsiktige regler per tidsramme')); const ri = el('div', 'in'); ri.id = 'ta-rules'; rd.append(ri); rd.addEventListener('toggle', drawRules);
-    root.append(ctl, kp, card, found, gl, rd, el('div', 'note', 'Mønstre er tolkninger, ikke garantier. Se «Før»-linjene: mange av dem har ikke slått en vanlig dag.'));
+    kp.hidden = true; const lay = el('div', 'tagrid'), side = el('div', 'stack'); side.append(found, gl, rd); lay.append(card, side); ctl.className = 'tarow'; root.append(ctl, kp, lay);
     S.C = makeChart(host); if (S.C && S.C.D) bar.append(S.C.D.toolbar()); bar.append(chips);
   }
   function controls() {

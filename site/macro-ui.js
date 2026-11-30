@@ -58,7 +58,7 @@
     t.append(el('span', 'muted', 'Makroklimaet nå'), el('span', 'pill big ' + L[1], L[0]));
     const c = n.counts, cnt = el('div', 'stack'); cnt.style.justifyItems = 'end';
     cnt.append(el('span', null, `${c.gronn} grønne · ${c.gul} gule · ${c.rod} røde`), el('span', 'muted small', `av ${c.gronn + c.gul + c.rod} som teller · slik siden ${dmy(n.since)}`));
-    top.append(t, cnt); box.append(top, el('p', null, L[2]));
+    top.append(t, cnt); box.append(top, el('p', 'muted small', L[2]));
     const sp = el('div', 'stack'); sp.style.gap = '4px'; const g = spark(n.spark, 'score'); g.classList.add('wide'); g.setAttribute('preserveAspectRatio', 'none'); g.querySelectorAll('path,line').forEach(x => x.setAttribute('vector-effect', 'non-scaling-stroke')); const cc = g.querySelector('circle'); if (cc) cc.remove(); sp.append(el('span', 'muted small', 'Makroklimaet de siste 3 årene (over streken = medvind, under = motvind)'), g); box.append(sp);
     // hva har skjedd før i samme klima
     const T = m.test && m.test.hz; if (T) {
@@ -69,7 +69,7 @@
       const v90 = T[90], nEff = v90.btc[n.label] && v90.btc[n.label].nEff;
       const verdict = v90.verdict === 'skilte' ? 'Testen viser at uker med medvind har vært klart bedre enn uker med motvind, i begge halvdeler av perioden.' : 'Testen viser ikke et tydelig skille mellom uker med medvind og motvind som holder i begge halvdeler av perioden. Bruk makroklimaet som bakgrunn, ikke som kjøps- eller salgssignal.';
       const w = el('div', 'stack'); w.append(el('h3', null, `Hva har skjedd før, når makroklimaet var «${L[0].toLowerCase()}»?`), el('div', 'tw'), el('p', 'muted small', `Tall: median endring og hvor ofte kursen var høyere. ${m.test.weeks} uker fra ${dmy(m.test.from)} til ${dmy(m.test.to)}, bare med data som var kjent hver uke. Ca. ${nEff || '–'} uavhengige 3-månedersperioder i denne gruppen – ${nEff >= 8 ? 'nok til en grov pekepinn' : 'få, så tallene er usikre'}.`), el('p', null, verdict));
-      w.children[1].append(tb); box.append(w);
+      w.children[1].append(tb); const dd = el('details', 'more'), di = el('div', 'in'); di.append(...[...w.childNodes].slice(1)); dd.append(el('summary', null, w.firstChild.textContent), di); box.append(dd);
     }
     return box;
   }
@@ -88,11 +88,11 @@
   function groups(m) {
     const out = [];
     for (const [g, gname] of Object.entries(m.groups)) { const cs = m.now.comps.filter(c => c.g === g); if (!cs.length) continue;
-      const card = el('div', 'card'); const hd = el('div', 'row'); hd.append(el('h2', null, gname));
+      const card = el('div', 'card tight'); const hd = el('div', 'row'); hd.append(el('h3', null, gname));
       const sc = cs.filter(c => c.w && c.state != null); if (sc.length) { const sum = sc.reduce((a, c) => a + c.state, 0) / sc.length; hd.append(el('span', 'pill ' + (sum >= 0.3 ? 'up' : sum <= -0.3 ? 'down' : 'warn'), sum >= 0.3 ? 'Medvind' : sum <= -0.3 ? 'Motvind' : 'Blandet')); }
       else if (g === 'deriv') hd.append(el('span', 'muted small', 'Bare informasjon'));
       card.append(hd);
-      if (g === 'krypto' && m.now.global && m.now.global.mcap) card.append(el('p', 'muted', `Hele kryptomarkedet: ${big(m.now.global.mcap)} · Bitcoin er ${nf(m.now.global.btcD, { maximumFractionDigits: 1 })} % av verdien (CoinGecko). Når Bitcoins andel stiger, går pengene til det «tryggeste» i krypto – typisk i usikre perioder. Når den faller, sprer pengene seg ut i altcoins.`));
+      if (g === 'krypto' && m.now.global && m.now.global.mcap) card.append(el('p', 'muted small', `Kryptomarkedet ${big(m.now.global.mcap)} · BTC-dominans ${nf(m.now.global.btcD, { maximumFractionDigits: 1 })} %`));
       const list = el('div', 'mlist'); cs.forEach(c => list.append(compRow(c, m))); card.append(list); out.push(card); }
     return out;
   }
@@ -125,7 +125,7 @@
     const box = document.getElementById('makro-in'); if (!box) return; const m = M();
     if (!m) { box.replaceChildren(el('p', 'muted', 'Henter makrobildet …')); return; }
     if (m.err || !m.now) { box.replaceChildren(el('div', 'card', 'Makrobildet er ikke tilgjengelig akkurat nå. Det bygges automatisk ved neste oppdatering.')); return; }
-    box.replaceChildren(head(m), ...groups(m), events(m), method(m), el('div', 'note', 'Makrobildet beskriver omgivelsene markedet er i – ikke hva som skjer i morgen. Det er ikke kjøps- eller salgsråd.'));
+    const gg = el('div', 'mgrid'); gg.append(...groups(m)); box.replaceChildren(head(m), gg, events(m), method(m));
   }
   // kort sammendrag til Oversikt-fanen
   function summary() { const m = M(); if (!m || m.err || !m.now || !LAB[m.now.label]) return null; const n = m.now, L = LAB[n.label], h = m.test && m.test.hz && m.test.hz[90];

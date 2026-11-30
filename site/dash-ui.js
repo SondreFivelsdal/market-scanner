@@ -106,7 +106,7 @@
   // ---------------------------------------------------------------- tegning
   function draw() {
     const root = document.getElementById('dash-in'); if (!root || document.getElementById('dash').hidden) return;
-    if (!S.built) { S.built = true; root.replaceChildren(...['reg', 'strip', 'main', 'ind'].map(id => { const d = el('div'); d.id = 'd-' + id; return d; })); document.getElementById('d-main').className = 'dgrid'; }
+    if (!S.built) { S.built = true; root.replaceChildren(...['strip', 'reg', 'main', 'ind'].map(id => { const d = el('div'); d.id = 'd-' + id; return d; })); document.getElementById('d-main').className = 'dgrid'; }
     drawReg(); drawStrip(); drawMain(); drawInd();
   }
   function drawReg() {
