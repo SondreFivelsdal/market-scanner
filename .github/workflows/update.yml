@@ -85,6 +85,9 @@ jobs:
           PAGES_URL: https://sondrefivelsdal.github.io/market-scanner/
           BUDGET_MS: '480000'
       - if: steps.build.outputs.deploy == 'true'
+        name: Versjonsnummer på skriptene (nettleseren henter alle nye filer samtidig)
+        run: sed -i -E "s/\.js\?v=[0-9a-z]+\"/.js?v=${GITHUB_SHA::7}\"/g" site/index.html
+      - if: steps.build.outputs.deploy == 'true'
         uses: actions/configure-pages@v5
       - if: steps.build.outputs.deploy == 'true'
         uses: actions/upload-pages-artifact@v3

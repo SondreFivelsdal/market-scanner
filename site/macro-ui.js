@@ -73,12 +73,18 @@
     }
     return box;
   }
+  // rullende korrelasjon (daglig logg-avkastning på dager begge har kurs), én verdi per uke
+  function rollCorr(m, a, b, win = 90, weeks = 104) { const ser = k => { const A = m.assets[k]; if (!A) return null; const t = []; let p = 0; for (const x of A.t) { p += x; t.push(p); } return { t, c: A.c }; };
+    const corr = (x, y) => { const n = x.length; if (n < 8) return null; let sx = 0, sy = 0; for (let i = 0; i < n; i++) { sx += x[i]; sy += y[i]; } const mx = sx / n, my = sy / n; let c = 0, vx = 0, vy = 0; for (let i = 0; i < n; i++) { c += (x[i] - mx) * (y[i] - my); vx += (x[i] - mx) ** 2; vy += (y[i] - my) ** 2; } return vx && vy ? c / Math.sqrt(vx * vy) : null; };
+    const A = ser(a), Bs = ser(b); if (!A || !Bs) return null; const mb = new Map(Bs.t.map((d, i) => [d, Bs.c[i]])), ra = [], rb = [], dd = []; let pa = null, pb = null;
+    for (let i = 0; i < A.t.length; i++) { const d = A.t[i], cb = mb.get(d); if (cb == null) continue; if (pa != null) { ra.push(Math.log(A.c[i] / pa)); rb.push(Math.log(cb / pb)); dd.push(d); } pa = A.c[i]; pb = cb; }
+    const out = []; for (let k = dd.length - 1; k >= win && out.length < weeks; k -= 5) out.push({ d: dd[k], v: corr(ra.slice(k - win + 1, k + 1), rb.slice(k - win + 1, k + 1)) }); return out.reverse(); }
   // ---------------------------------------------------------------- Bitcoin mot tradisjonelle markeder: hvor tett har de fulgt hverandre?
   function links() {
     const card = el('div', 'card tight'), hd = el('div', 'row'); hd.append(el('h3', null, 'Bitcoin og tradisjonelle markeder'), el('span', 'muted small', 'korrelasjon i daglige bevegelser, siste 90 handelsdager'));
     card.append(hd); const d = dash.data('events'), E = d && d.status === 'ok' ? d.data : null;
-    if (!E || !window.CMP || !CMP.rollCorr) { card.append(el('p', 'muted small', d && d.status === 'error' ? 'Kursdataene er ikke tilgjengelige.' : 'Henter kurser …')); return card; }
-    const L = el('div', 'xlinks'); for (const k of ['NDX', 'SPX', 'OSEBX', 'GOLD', 'SILVER', 'OIL']) { if (!E.assets[k]) continue; const R = CMP.rollCorr(E, 'BTC', k); if (!R || !R.length) continue; const now = R[R.length - 1].v, yr = R.length > 52 ? R[R.length - 53].v : null;
+    if (!E) { card.append(el('p', 'muted small', d && d.status === 'error' ? 'Kursdataene er ikke tilgjengelige.' : 'Henter kurser …')); return card; }
+    const L = el('div', 'xlinks'); for (const k of ['NDX', 'SPX', 'OSEBX', 'GOLD', 'SILVER', 'OIL']) { if (!E.assets[k]) continue; const R = rollCorr(E, 'BTC', k); if (!R || !R.length) continue; const now = R[R.length - 1].v, yr = R.length > 52 ? R[R.length - 53].v : null;
       const r = el('div', 'xl'), nm = el('span', null, E.assets[k].name), v = el('b', now == null ? 'muted' : now >= 0.4 ? 'warn' : '', now == null ? '–' : nf(now, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
       const desc = now == null ? '' : now >= 0.5 ? 'følger tett' : now >= 0.25 ? 'følger delvis' : now > -0.25 ? 'går hver sin vei' : 'motsatt';
       const g = spark(R.map(x => x.v), 'corr'); r.append(nm, v, el('span', 'muted small', `${desc}${yr != null ? ` · for et år siden ${nf(yr, { maximumFractionDigits: 2 })}` : ''}`), g); r.title = 'Rullende 90-dagers korrelasjon siste 2 år (ukentlig). 1 = beveger seg helt likt, 0 = ingen sammenheng. Viser samvariasjon, ikke årsak.'; L.append(r); }
