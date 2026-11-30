@@ -65,8 +65,9 @@ const r3 = v => v == null || !isFinite(v) ? null : Math.round(v * 1000) / 1000, 
 const sig = v => v == null || !isFinite(v) ? null : +Number(v).toPrecision(5);
 const iso = t => new Date(t).toISOString().slice(0, 10);
 // Legg en serie på en daglig kalender. lag = dager før verdien er kjent. stale = maks antall dager en verdi kan brukes videre.
-function onCal(cal, ser, lag = 0, stale = 10) { const o = new Array(cal.length).fill(null); if (!ser) return o; let j = -1;
-  for (let i = 0; i < cal.length; i++) { while (j + 1 < ser.length && ser[j + 1].t + lag * DAY <= cal[i]) j++; if (j >= 0 && cal[i] - (ser[j].t + lag * DAY) <= stale * DAY) o[i] = ser[j].v; } return o; }
+// o.src[i] = datoen kildeverdien faktisk gjelder for (ikke kalenderdagen den brukes), o.max = hvor gammel den kan bli før den regnes som utdatert
+function onCal(cal, ser, lag = 0, stale = 10) { const o = new Array(cal.length).fill(null); o.src = new Array(cal.length).fill(null); o.max = stale + lag; if (!ser) return o; let j = -1;
+  for (let i = 0; i < cal.length; i++) { while (j + 1 < ser.length && ser[j + 1].t + lag * DAY <= cal[i]) j++; if (j >= 0 && cal[i] - (ser[j].t + lag * DAY) <= stale * DAY) { o[i] = ser[j].v; o.src[i] = ser[j].t; } } return o; }
 // Glidende snitt/endring regnet på seriens egne datoer (handelsdager), så lagt på kalenderen.
 function derive(ser, fn) { if (!ser) return null; const v = ser.map(x => x.v), d = fn(v); return ser.map((x, i) => ({ t: x.t, v: d[i] })).filter(x => x.v != null && isFinite(x.v)); }
 const vsSma = n => v => { const m = sma(v, n); return v.map((x, i) => m[i] == null ? null : x / m[i] - 1); };
@@ -216,7 +217,8 @@ function compute(src, now = Date.now()) {
       const r = F.rates, lastR = r[r.length - 1].v, avg = r.slice(-21).reduce((a, x) => a + x.v, 0) / Math.min(21, r.length);
       Object.assign(o, { v: r3(avg * 1e4) / 1e4, last: lastR, state: avg > 0.0003 ? -1 : avg < 0 ? 1 : 0, asOf: iso(r[r.length - 1].t), oiUsd: F.oiUsd, spark: r.slice(-90).map(x => +(x.v * 100).toFixed(4)), info: true }); return o; }
     const i = lastIdx(raw[c.k]); if (i < 0) { o.err = (meta[c.k] && meta[c.k].err) || 'ikke tilgjengelig'; return o; }
-    o.v = r3(raw[c.k][i]); o.state = state[c.k][i]; o.asOf = iso(cal[i]); o.stale = iN - i > 10; o.spark = spark(raw[c.k]);
+    const st = raw[c.k].src && raw[c.k].src[i], age = st != null ? (cal[iN] - st) / DAY : iN - i; // alder fra kildens egen dato
+    o.v = r3(raw[c.k][i]); o.state = state[c.k][i]; o.asOf = iso(st != null ? st : cal[i]); o.age = Math.round(age); o.stale = iN - i > 10 || age > (raw[c.k].max || 10) * 0.7; o.spark = spark(raw[c.k]);
     if (c.k === 'btc50w') { const j = B.N - 1; o.level = sig(B.w50[j]); o.weeksSide = (() => { const W = B.W, wS = B.wS; let k = W.length - 1; if (W[k].w + 7 * DAY > B.t[j] + DAY) k--; const ab = W[k].c > wS[k]; let n = 0; while (k >= 0 && wS[k] != null && (W[k].c > wS[k]) === ab) { n++; k--; } return { above: ab, n }; })(); }
     if (c.k === 'btc200') o.level = sig(B.e200[B.N - 1]);
     if (c.k === 'breadth') o.nCoins = brN[i];

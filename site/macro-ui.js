@@ -39,7 +39,7 @@
   function spark(arr, c) {
     const ns = 'http://www.w3.org/2000/svg', W = 132, H = 34, s = document.createElementNS(ns, 'svg'); s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.setAttribute('class', 'spark'); s.setAttribute('aria-hidden', 'true');
     const v = (arr || []).map(x => x == null ? null : +x); const ok = v.filter(x => x != null); if (ok.length < 3) return s;
-    let lo = Math.min(...ok), hi = Math.max(...ok); const zero = ['btc50w', 'btc200', 'dxy', 'spx', 'rut', 'soxx', 'gold', 'silver', 'stables', 'us10y', 'fed', 'm2', 'score', 'funding'].includes(c);
+    let lo = Math.min(...ok), hi = Math.max(...ok); const zero = ['btc50w', 'btc200', 'dxy', 'spx', 'rut', 'soxx', 'gold', 'silver', 'stables', 'us10y', 'fed', 'm2', 'score', 'funding', 'corr'].includes(c);
     if (zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); } if (hi === lo) { hi += 1; lo -= 1; }
     const x = i => i / (v.length - 1) * (W - 2) + 1, y = q => H - 2 - (q - lo) / (hi - lo) * (H - 4);
     if (zero) { const z = document.createElementNS(ns, 'line'); z.setAttribute('x1', 0); z.setAttribute('x2', W); z.setAttribute('y1', y(0)); z.setAttribute('y2', y(0)); z.setAttribute('stroke', css('--axis')); z.setAttribute('stroke-dasharray', '2 3'); s.append(z); }
@@ -72,6 +72,17 @@
       w.children[1].append(tb); const dd = el('details', 'more'), di = el('div', 'in'); di.append(...[...w.childNodes].slice(1)); dd.append(el('summary', null, w.firstChild.textContent), di); box.append(dd);
     }
     return box;
+  }
+  // ---------------------------------------------------------------- Bitcoin mot tradisjonelle markeder: hvor tett har de fulgt hverandre?
+  function links() {
+    const card = el('div', 'card tight'), hd = el('div', 'row'); hd.append(el('h3', null, 'Bitcoin og tradisjonelle markeder'), el('span', 'muted small', 'korrelasjon i daglige bevegelser, siste 90 handelsdager'));
+    card.append(hd); const d = dash.data('events'), E = d && d.status === 'ok' ? d.data : null;
+    if (!E || !window.CMP || !CMP.rollCorr) { card.append(el('p', 'muted small', d && d.status === 'error' ? 'Kursdataene er ikke tilgjengelige.' : 'Henter kurser …')); return card; }
+    const L = el('div', 'xlinks'); for (const k of ['NDX', 'SPX', 'OSEBX', 'GOLD', 'SILVER', 'OIL']) { if (!E.assets[k]) continue; const R = CMP.rollCorr(E, 'BTC', k); if (!R || !R.length) continue; const now = R[R.length - 1].v, yr = R.length > 52 ? R[R.length - 53].v : null;
+      const r = el('div', 'xl'), nm = el('span', null, E.assets[k].name), v = el('b', now == null ? 'muted' : now >= 0.4 ? 'warn' : '', now == null ? '–' : nf(now, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+      const desc = now == null ? '' : now >= 0.5 ? 'følger tett' : now >= 0.25 ? 'følger delvis' : now > -0.25 ? 'går hver sin vei' : 'motsatt';
+      const g = spark(R.map(x => x.v), 'corr'); r.append(nm, v, el('span', 'muted small', `${desc}${yr != null ? ` · for et år siden ${nf(yr, { maximumFractionDigits: 2 })}` : ''}`), g); r.title = 'Rullende 90-dagers korrelasjon siste 2 år (ukentlig). 1 = beveger seg helt likt, 0 = ingen sammenheng. Viser samvariasjon, ikke årsak.'; L.append(r); }
+    card.append(L, el('p', 'muted small', 'Høy korrelasjon betyr at Bitcoin har beveget seg i takt med markedet – da betyr makro mer for kursen. Samvariasjon, ikke årsak.')); return card;
   }
   // ---------------------------------------------------------------- komponenter per gruppe
   function compRow(c, m) {
@@ -125,7 +136,7 @@
     const box = document.getElementById('makro-in'); if (!box) return; const m = M();
     if (!m) { box.replaceChildren(el('p', 'muted', 'Henter makrobildet …')); return; }
     if (m.err || !m.now) { box.replaceChildren(el('div', 'card', 'Makrobildet er ikke tilgjengelig akkurat nå. Det bygges automatisk ved neste oppdatering.')); return; }
-    const gg = el('div', 'mgrid'); gg.append(...groups(m)); box.replaceChildren(head(m), gg, events(m), method(m));
+    const gg = el('div', 'mgrid'); gg.append(...groups(m)); box.replaceChildren(head(m), links(), gg, events(m), method(m));
   }
   // kort sammendrag til Oversikt-fanen
   function summary() { const m = M(); if (!m || m.err || !m.now || !LAB[m.now.label]) return null; const n = m.now, L = LAB[n.label], h = m.test && m.test.hz && m.test.hz[90];

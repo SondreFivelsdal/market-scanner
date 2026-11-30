@@ -52,7 +52,7 @@
     const trend = { k: 'Trend', v: p.trend, c: C(p.trend, 'Bullish', 'Bearish'), why: `BTC ${p.c > p.e200 ? 'over' : 'under'} 200-dagerslinja (${usd(p.e200)}), ${p.s350 ? (p.c > p.s350 ? 'over' : 'under') + ' 50-ukerslinja' : ''}`, dir: p.ts >= 2 ? 1 : p.ts <= -2 ? -1 : 0 };
     const mom = { k: 'Momentum', v: p.mom, c: p.mom === 'Sterk' ? 'up' : p.mom === 'Svak' ? 'down' : 'warn', why: `RSI ${nf(p.rsi, { maximumFractionDigits: 0 })}, MACD ${p.hs > 0 ? 'stiger' : 'faller'}, kurs ${p.c > pre(B).e20[e] ? 'over' : 'under'} 20-dagerslinja`, dir: p.mom === 'Sterk' || p.mom === 'Bedres' ? 1 : -1 };
     const R = rel().filter(x => x.s !== 'BTC' && x.vb != null), share = R.length ? R.filter(x => x.vb > 0).length / R.length : null, eth = R.find(x => x.s === 'ETH');
-    const fg = ok('fng') && S.fng ? S.fng[S.fng.length - 1] : null, mc = ok('macro') && window.MACRO ? MACRO.summary() : null;
+    const fg = ok('fng') && S.fng ? S.fng[S.fng.length - 1] : null, mc = (!H || H.ageOk('macro')) && window.MACRO ? MACRO.summary() : null;
     const rp = [fg == null ? 0 : fg >= 55 ? 1 : fg <= 45 ? -1 : 0, share == null ? 0 : share > 0.5 ? 1 : -1, eth && eth.vb != null ? (eth.vb > 0 ? 1 : -1) : 0, mc ? (mc.cls === 'up' ? 1 : mc.cls === 'down' ? -1 : 0) : 0], rs = rp.reduce((a, x) => a + x, 0);
     const risk = { k: 'Risikoappetitt', v: rs >= 2 ? 'Risk-on' : rs <= -2 ? 'Risk-off' : 'Blandet', c: rs >= 2 ? 'up' : rs <= -2 ? 'down' : 'warn', why: `Fear & Greed ${fg ?? 'ukjent'}, ${share != null ? Math.round(share * R.length) + ' av ' + R.length + ' altcoins slår BTC' : 'altcoins ukjent'}, makro ${mc ? mc.label.toLowerCase() : 'ukjent'}`, dir: rs >= 2 ? 1 : rs <= -2 ? -1 : 0 };
     const vol = p.vol ? { k: 'Volatilitet', v: p.vol, c: p.vol === 'Høy' ? 'warn' : '', why: `30 d: ${nf(p.v * 100, { maximumFractionDigits: 0 })} % i året, persentil ${nf(p.vpr * 100, { maximumFractionDigits: 0 })} (siste 1000 d)` } : null;
@@ -81,16 +81,16 @@
     const cy = dash.data('cycle'), w = cy && cy.status === 'ok' && cy.data.w; if (w && w.length > 5 && (!window.HEALTH || HEALTH.fresh('cycle'))) { const a = w[w.length - 5][7], b = w[w.length - 1][7]; if (a && b) out.push(['MVRV 4 uker', `${nf(a, { maximumFractionDigits: 2 })} → ${nf(b, { maximumFractionDigits: 2 })}`, cls(b - a)]); }
     return out; }
   // de tre viktigste tingene nå: kandidater med fast poengsum, bare fra tall vi har
-  function intel(G) { const B = S.K.BTC, P = pre(B), e = G.e, c = P.c, L = [], add = (sc, tag, t) => L.push({ sc, tag, t });
+  function intel(G) { const B = S.K.BTC, P = pre(B), e = G.e, c = P.c, L = [], add = (sc, tag, t, ev, g) => L.push({ sc, tag, t, ev, g: g !== false });
     let flip = null; for (let i = e; i > e - 14; i--) if ((c[i] > P.e200[i]) !== (c[i - 1] > P.e200[i - 1])) { flip = i; break; }
-    if (flip != null) add(10, 'Trend', `BTC krysset ${c[flip] > P.e200[flip] ? 'over' : 'under'} 200-dagerslinja for ${e - flip} ${e - flip === 1 ? 'dag' : 'dager'} siden.`);
+    if (flip != null) add(10, 'Trend', `BTC krysset ${c[flip] > P.e200[flip] ? 'over' : 'under'} 200-dagerslinja for ${e - flip} ${e - flip === 1 ? 'dag' : 'dager'} siden.`, c[flip] > P.e200[flip] ? 'd200_over' : 'd200_under');
     const r7 = c[e] / c[e - 7] - 1; if (Math.abs(r7) >= 0.08) { let j = null; for (let i = e - 8; i >= 7; i--) if (Math.abs(c[i] / c[i - 7] - 1) >= Math.abs(r7)) { j = i; break; } add(8, 'Kurs', `BTC ${pct(r7)} siste 7 dager – ${j ? 'største ukesbevegelse siden ' + new Date(B[j].t).toLocaleDateString('nb-NO', { month: 'short', year: 'numeric' }) : 'største ukesbevegelse i dataene'}.`); }
     if (G.fg != null && (G.fg <= 20 || G.fg >= 80)) { const a = S.fng, rk = a.filter(v => (G.fg <= 20 ? v <= G.fg : v >= G.fg)).length / a.length; add(7, 'Sentiment', `Fear & Greed ${G.fg} (${G.fg <= 20 ? 'ekstrem frykt' : 'ekstrem grådighet'}) – ${G.fg <= 20 ? 'like lavt' : 'like høyt'} eller ${G.fg <= 20 ? 'lavere' : 'høyere'} bare ${nf(rk * 100, { maximumFractionDigits: 0 })} % av dagene siste 13 mnd.`); }
     if (G.p.vpr != null && (G.p.vpr <= 0.1 || G.p.vpr >= 0.9)) add(6, 'Volatilitet', `30-dagers volatilitet ${nf(G.p.v * 100, { maximumFractionDigits: 0 })} % – ${G.p.vpr <= 0.1 ? 'lavere' : 'høyere'} enn ${nf((G.p.vpr <= 0.1 ? 1 - G.p.vpr : G.p.vpr) * 100, { maximumFractionDigits: 0 })} % av dagene siste 1000.`);
     const cy = dash.data('cycle'), N = cy && cy.status === 'ok' && (!window.HEALTH || HEALTH.fresh('cycle')) ? cy.data.now : null;
-    const lv = [['200-dagerslinja', P.e200[e]], ['50-ukerslinja', P.s350[e]], ...(N ? [['realisert pris', N.rp], ['200-ukerslinja', N.w200]] : [])].filter(x => x[1]);
-    for (const [nm, v] of lv) { const d = c[e] / v - 1; if (Math.abs(d) <= 0.03) add(6 + (0.03 - Math.abs(d)) * 50, 'Nivå', `BTC er ${pct(Math.abs(d))} ${d >= 0 ? 'over' : 'under'} ${nm} (${usd(v)}) – et nivå som ofte testes.`); }
-    if (N && N.mvrv != null && (N.mvrv < 1 || N.mvrv > 3)) add(7, 'On-chain', `MVRV ${nf(N.mvrv, { maximumFractionDigits: 2 })}: kursen er ${N.mvrv < 1 ? 'under realisert pris – den typiske eieren sitter med tap' : 'over 3× realisert pris – historisk overopphetet sone'}.`);
+    const lv = [['200-dagerslinja', P.e200[e], 'd200'], ['50-ukerslinja', P.s350[e], 'w50'], ...(N ? [['realisert pris', N.rp, 'rp'], ['200-ukerslinja', N.w200, 'w200']] : [])].filter(x => x[1]);
+    for (const [nm, v, k] of lv) { const d = c[e] / v - 1; if (Math.abs(d) <= 0.03) add(6 + (0.03 - Math.abs(d)) * 50, 'Nivå', `BTC er ${pct(Math.abs(d))} ${d >= 0 ? 'over' : 'under'} ${nm} (${usd(v)}) – et nivå som ofte testes.`, `${k}_${d >= 0 ? 'under' : 'over'}`); }
+    if (N && N.mvrv != null && (N.mvrv < 1 || N.mvrv > 3)) add(7, 'On-chain', `MVRV ${nf(N.mvrv, { maximumFractionDigits: 2 })}: kursen er ${N.mvrv < 1 ? 'under realisert pris – den typiske eieren sitter med tap' : 'over 3× realisert pris – historisk overopphetet sone'}.`, N.mvrv < 1 ? 'rp_under' : 'mvrv3');
     if (G.share != null && G.R.length >= 4 && (G.share >= 0.8 || G.share <= 0.2)) add(5, 'Bredde', `${Math.round(G.share * G.R.length)} av ${G.R.length} altcoins slår Bitcoin siste 30 dager.`);
     if (G.cf.length >= 2) add(5, 'Usikkerhet', `Signalene spriker (${G.cf.length} konflikter): ${G.cf[0].charAt(0).toLowerCase() + G.cf[0].slice(1)}.`);
     if (!L.length) add(1, 'Trend', `Ingen uvanlige utslag: trend ${G.trend.v.toLowerCase()}, momentum ${G.mom.v.toLowerCase()}, volatilitet ${G.p.vol ? G.p.vol.toLowerCase() : 'ukjent'}.`);
@@ -119,7 +119,9 @@
     const left = el('div', 'rleft'); left.append(head, big, agree);
     const sig = el('div', 'rsig'); for (const x of [R.trend, R.mom, R.risk, R.vol, R.alts, R.ph].filter(Boolean)) { const s2 = el('div', 'rs'); s2.title = x.why; s2.append(el('span', 'mlab', x.k), el('b', x.c, x.v), el('span', 'ms', x.why)); sig.append(s2); }
     const col = (t, items) => { const d = el('div', 'rcol'); d.append(el('span', 'mlab', t), ...items); return d; };
-    const I = intel(R).map((x, i) => { const r = el('div', 'rline'); r.append(el('span', 'rn', String(i + 1)), el('span', 'tag', x.tag), el('span', null, x.t)); return r; });
+    const lk = (t, fn, ti) => { const a = el('button', 'rlk', t); a.type = 'button'; a.title = ti; a.addEventListener('click', fn); return a; };
+    const I = intel(R).map((x, i) => { const r = el('div', 'rline'), tx = el('span', null, x.t); r.append(el('span', 'rn', String(i + 1)), el('span', 'tag', x.tag), tx);
+      const ls = el('span', 'rlks'); ls.append(lk('Graf', goTab('terminal', { coin: 'BTC' }), 'Åpne BTC-grafen')); if (x.ev) ls.append(lk('Historikk', goTab('hendelser', { ev: x.ev, a: 'BTC' }), 'Se hva som skjedde de tidligere gangene')); tx.append(ls); return r; });
     const Ch = changes(R).map(([k, v, c]) => { const r = el('div', 'rline kv'); r.append(el('span', 'muted', k), el('b', c, v)); return r; });
     const Cf = R.cf.length ? R.cf.map(t => { const r = el('div', 'rline'); r.append(el('span', 'warn', '⚠'), el('span', null, t)); return r; }) : [el('div', 'rline muted', 'Ingen – signalene er samstemte.')];
     const bot = el('div', 'rgrid'); bot.append(col('Viktigst nå', I), col('Endret siste 7 dager', Ch), col(`Signalkonflikter (${R.cf.length})`, Cf));

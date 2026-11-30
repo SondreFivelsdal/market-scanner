@@ -17,10 +17,13 @@
     const f = (k, pick) => { const d = dash.data(k, { peek: true }); if (!d || d.status === 'loading' || d.status == null) return; if (d.status !== 'ok') { st[k] = { err: 'kunne ikke lastes', at: st[k] && st[k].at }; return; } const t = pick(d.data); if (t) st[k] = { at: t, err: null }; };
     const p = s => s ? Date.parse(s.length === 10 ? s + 'T23:59:59Z' : s) : null;
     f('macro', m => p(m.asOf) || p(m.built)); f('cycle', m => p(m.now && (m.now.rpD || m.now.d)) || p(m.built)); f('events', m => p(m.built)); f('history', m => p(m.built));
+    // makro: hver kilde har sin egen dato – nevn de som er utdatert eller mangler, og behandle makrodata som forsinket da
+    { const d = dash.data('macro', { peek: true }); if (d && d.status === 'ok' && d.data.now && st.macro) { const bad = (d.data.now.comps || []).filter(c => c.w && (c.err || c.stale)); st.macro.note = bad.length ? bad.map(c => `${c.name}${c.err ? ' (mangler)' : c.asOf ? ' (' + c.asOf + ')' : ''}`).join(', ') : null; } }
     const L = window.__live || {}, t = Math.max(0, ...Object.values(L).map(x => x.t || 0)); if (t) st.live = { at: t, err: null };
   }
-  const state = k => { const x = st[k]; if (!x) return 'wait'; if (x.err && !x.at) return 'bad'; if (x.err) return 'late'; return Date.now() - x.at > SRC[k][2] ? 'late' : 'ok'; };
+  const state = k => { const x = st[k]; if (!x) return 'wait'; if (x.err && !x.at) return 'bad'; if (x.err || x.note) return 'late'; return Date.now() - x.at > SRC[k][2] ? 'late' : 'ok'; };
   const fresh = k => state(k) === 'ok';
+  const ageOk = k => { const x = st[k]; return !!(x && x.at && Date.now() - x.at <= SRC[k][2]); }; // bare alder – enkeltkilder som er utdatert, vises i listen
   const ago = t => { if (!t) return '–'; const s = (Date.now() - t) / 1000; return s < 90 ? 'nå' : s < 5400 ? `${Math.round(s / 60)} min siden` : s < 2 * 86400 ? `${Math.round(s / 3600)} t siden` : `${Math.round(s / 86400)} d siden`; };
   const LAB = { ok: 'OK', late: 'Forsinket', bad: 'Mangler', wait: 'Laster' };
   let btn = null, pop = null;
@@ -36,9 +39,10 @@
     const t = document.createElement('table'); t.className = 't compact'; t.innerHTML = '<tr><th class="l">Data</th><th class="l">Kilde</th><th>Sist</th><th>Status</th></tr>';
     ks.forEach((k, i) => { const tr = document.createElement('tr'); const td = (x, cl) => { const d = document.createElement('td'); if (cl) d.className = cl; d.textContent = x; return d; };
       tr.append(td(SRC[k][0], 'l'), td(SRC[k][1], 'l muted'), td(ago(st[k] && st[k].at)), td(LAB[S[i]], S[i] === 'ok' ? 'up' : S[i] === 'late' ? 'warn' : S[i] === 'bad' ? 'down' : 'muted')); t.append(tr); });
+    const wn = []; if (st.macro && st.macro.note) { const n = document.createElement('p'); n.className = 'warn small'; n.textContent = 'Utdatert eller mangler i makro: ' + st.macro.note; wn.push(n); }
     const p = document.createElement('p'); p.className = 'muted small'; p.textContent = 'Signaler på Oversikt bruker ikke data som er forsinket eller mangler – de vises da som «ukjent».';
-    pop.replaceChildren(t, p);
+    pop.replaceChildren(t, ...wn, p);
   }
   setInterval(draw, 30e3); document.addEventListener('DOMContentLoaded', draw); setTimeout(draw, 1500);
-  window.HEALTH = { mark, fail, fresh, state, draw };
+  window.HEALTH = { mark, fail, fresh, ageOk, state, draw };
 })();

@@ -66,5 +66,10 @@
     S.ch.timeScale().fitContent();
     if (window.ZOOM) ZOOM.attach(S.ch, host, { onZoom: (a, b) => { if (a == null || b == null) return; S.cust = { from: Math.floor(a / 86400), end: Math.ceil(b / 86400) }; render(); }, onReset: () => { if (S.cust) { S.cust = null; render(); } } });
   }
-  window.CMP = { render, _corr: corr };
+  // rullende korrelasjon (daglig logg-avkastning på dager begge har kurs), én verdi per uke. Brukes av Makro og Oversikt.
+  function rollCorr(m, a, b, win = 90, weeks = 104) { const A = ser(m, a), Bs = ser(m, b); if (!A || !Bs) return null; const mb = new Map(Bs.t.map((d, i) => [d, Bs.c[i]])), ra = [], rb = [], dd = []; let pa = null, pb = null;
+    for (let i = 0; i < A.t.length; i++) { const d = A.t[i], cb = mb.get(d); if (cb == null) continue; if (pa != null) { ra.push(Math.log(A.c[i] / pa)); rb.push(Math.log(cb / pb)); dd.push(d); } pa = A.c[i]; pb = cb; }
+    const out = []; for (let k = dd.length - 1; k >= win && out.length < weeks; k -= 5) out.push({ d: dd[k], v: corr(ra.slice(k - win + 1, k + 1), rb.slice(k - win + 1, k + 1)) });
+    return out.reverse(); }
+  window.CMP = { render, _corr: corr, rollCorr };
 })();

@@ -492,9 +492,11 @@
       ls.replaceChildren(...(rows.length ? rows : [el('p', 'muted small', 'Ingen treff.')])); }
     const key = e => { if (e.key === 'Escape') { e.preventDefault(); close(); } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, Math.min(rows.length - 1, sel + (e.key === 'ArrowDown' ? 1 : -1))); rows.forEach((r, j) => r.classList.toggle('on', j === sel)); if (rows[sel]) rows[sel].scrollIntoView({ block: 'nearest' }); } else if (e.key === 'Enter' && rows[sel]) { e.preventDefault(); rows[sel].click(); } };
     document.addEventListener('keydown', key, true); q.addEventListener('input', () => { sel = 0; draw(); }); draw(); setTimeout(() => q.focus(), 0); }
-  function openInd() { const cats = ['Alle', 'Market Scanner', ...IND.CATS];
+  // innebygde linjer fra Market Scanner sortert inn i de vanlige kategoriene; varianter som finnes i biblioteket vises bare når de er på
+  const BCAT = { e200: 'Trend', s300: 'Trend', e50: 'Trend', e20: 'Trend', w200: 'Trend', w50: 'Trend', tl: 'Trend', lv: 'Trend', mk: 'Trend', vol: 'Volum', vwap: 'Volum', bb: 'Volatilitet', w200z: 'Krypto', halv: 'Krypto' }, BDUP = { bb: 1, vwap: 1, e50: 1, e20: 1 };
+  function openInd() { const cats = ['Alle', ...IND.CATS];
     dialog({ title: 'Indikatorer', cats, pick: it => { if (it.b) { T.ind[it.id] = !T.ind[it.id]; save(); paint(); rpanel(); } else addInd(it.id); },
-      items: () => [...Object.entries(IND_BUILTIN()).map(([k, l]) => ({ id: k, b: 1, name: l, sub: 'Market Scanner', cat: 'Market Scanner', keys: 'market scanner innebygd', on: !!T.ind[k] })),
+      items: () => [...Object.entries(IND_BUILTIN()).filter(([k]) => !BDUP[k] || T.ind[k]).map(([k, l]) => ({ id: k, b: 1, name: l, sub: `${BCAT[k] || 'Trend'} · Market Scanner`, cat: BCAT[k] || 'Trend', keys: 'market scanner innebygd', on: !!T.ind[k] })),
         ...IND.DEFS.map(d => ({ id: d.id, name: d.n, sub: `${d.cat} · ${d.t === 'pane' ? 'eget panel' : 'i grafen'}`, cat: d.cat, keys: d.s, on: T.uind.filter(u => u.id === d.id).length || 0 }))] }); }
   function openSym() { dialog({ title: 'Symbolsøk', items: () => list().map(s2 => ({ id: s2, name: `${s2}USDT`, sub: `${names()[s2] || s2} · Binance · krypto`, keys: names()[s2] || '', on: s2 === T.sym })), pick: (it, close) => { close(); dash.setParams({ coin: it.id }); } }); }
   document.addEventListener('keydown', e => { const tg = e.target; if (document.getElementById('terminal').hidden || (tg && /INPUT|TEXTAREA|SELECT/.test(tg.tagName)) || document.querySelector('.idlg-bg')) return;
