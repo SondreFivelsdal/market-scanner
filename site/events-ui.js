@@ -403,8 +403,7 @@
     const box = document.getElementById('ev-res'); if (!box) return; const e = m.events.find(x => x.id === S.ev); if (!e) return;
     const res = study(m, S.ev, S.a, Math.max(730, S.h), S.pre), T = res && res.T, A = m.assets[S.a];
     const head = el('div', 'card tight'); const hr = el('div', 'stack'); hr.style.gap = '2px';
-    const ttl = el('div', 'row'); ttl.append(el('h2', null, e.name), el('span', 'muted small', `${m.cats[e.cat]} · ${A.name}`)); const ds = el('details', 'evdesc'); ds.append(el('summary', null, e.desc.length > 110 ? e.desc.slice(0, 108).replace(/\s+\S*$/, '') + ' …' : e.desc)); if (e.desc.length > 110) ds.append(el('p', 'small', e.desc));
-    hr.append(ttl, ds);
+    const ttl = el('div', 'row'); ttl.append(el('h2', null, e.name), el('span', 'muted small', `${m.cats[e.cat]} · ${A.name}`)); hr.append(ttl);
     if (e.hindsight) hr.append(el('span', 'pill warn', 'Kjent først i etterkant'));
     head.append(hr);
     if (!res || !res.rows.length) { const all = datesFor(m, S.ev, S.a); head.append(el('p', 'muted', all.length ? `Hendelsen har skjedd ${all.length} ganger, men ingen av gangene er innenfor kursdataene for ${A.name} (data fra ${dmy(dOf(A.from))}).` : `Ingen tilfeller funnet for ${A.name}.`)); box.replaceChildren(head); return; }
@@ -426,7 +425,9 @@
     if (st.nFull) kp.append(kpi('Typisk verste fall underveis', pct(st.mn), 'down', 'Laveste kurs det første året (median)'), kpi('Typisk dag for laveste punkt', `Dag ${Math.round(st.mnD)}`, '', `ca. ${Math.round(st.mnD / 30.4)} mnd etter hendelsen`), kpi('Typisk høyeste underveis', pct(st.mx), 'up', 'Høyeste kurs det første året (median)'));
     const stc = el('div', 'card'); stc.append(el('h3', null, 'Hvordan gikk det etterpå?'), tw); if (st.nFull) stc.append(kp);
     // graf
-    const gc = el('div', 'card'); gc.append(el('h3', null, `Sammenligning: dag 0 = hendelsen (${S.pre ? S.pre + ' d før, ' : ''}${hLab(S.h)} etter)`), el('p', 'muted small', 'Alle tilfeller satt til 0 % på dag 0 · loggskala · pek for tall.'));
+    const q = el('div', 'evq'); q.append(el('h2', null, `Hva skjedde med ${A.name} etter ${TITLE[e.id] || lower(e.name)}?`), el('span', 'muted', `${m.cats[e.cat]} · dag 0 = hendelsen · ${S.pre ? S.pre + ' dager før og ' : ''}${hLab(S.h)} etter · alle tilfeller satt til 0 % på dag 0 · loggskala`));
+    if (e.hindsight) q.append(el('span', 'pill warn', 'Kjent først i etterkant'));
+    const gc = el('div', 'card'); gc.append(q);
     const gslot = el('div', 'stack'); gslot.style.gap = '12px'; gc.append(gslot); let ch = null; const cslot = el('div');
     gslot.addEventListener('redraw', e => { e.stopPropagation(); redraw(); });
     const redraw = () => { ch = chart(res, cur, S.h, S.pre); gslot.replaceChildren(filters(res, cur, redraw), ch); if (cur && cur.avail > S.h) gslot.append(el('p', 'muted small', `I dag er dag ${cur.avail} – velg et lengre tidsrom for å se i dag-kurven helt fram.`)); const cc = cur ? compare(res, cur, A, T) : null; cslot.replaceChildren(...(cc ? [cc] : []));
@@ -442,11 +443,30 @@
       if (r !== cur) { tr.tabIndex = 0; const tg = () => { S.sel.has(r.d) ? S.sel.delete(r.d) : S.sel.add(r.d); redraw(); if (tl._focus) tl._focus(r.d0); if (tl._marks) tl._marks(); }; tr.addEventListener('click', tg); tr.addEventListener('keydown', ev => { if (ev.key === 'Enter') tg(); }); }
       lt.append(tr); }
     const lw = el('div', 'tw'); lw.append(lt); lc.append(lw, el('p', 'muted small', 'Trykk på en rad for å velge den i grafen (eller bruk år-knappene over grafen). «…» = ikke gått lang nok tid ennå. Tilfeller tett i tid påvirkes av de samme markedsforholdene og er ikke helt uavhengige.'));
+    gc.append(describe(e, A, done, cur, st));
     const tl = timeline(m, e, res, A); gslot.addEventListener('redraw', () => { if (tl._marks) tl._marks(); });
     redraw();
     const hc = S.ev === 'halving' ? halvCard(m, S.a, A) : null;
     if (!box._l) { box._l = 1; box.addEventListener('redraw', ev2 => { ev2.stopPropagation(); if (box._rd) box._rd(); }); } box._rd = redraw;
-    box.replaceChildren(head, tl, gc, stc, cslot, ...(hc ? [hc] : []), lc, el('div', 'note', 'Historikk viser hva som skjedde – ikke hva som vil skje. Ikke kjøps- eller salgsråd.'));
+    if (!cur) head.remove(); box.replaceChildren(gc, ...(cur ? [head] : []), stc, tl, cslot, ...(hc ? [hc] : []), lc, el('div', 'note', 'Historikk viser hva som skjedde – ikke hva som vil skje. Ikke kjøps- eller salgsråd.'));
+  }
+  // teksten under grafen (som hos IntoTheCryptoverse): hva hendelsen er, og hva som skjedde de tidligere gangene – bare tall fra dataene
+  const TITLE = { halving: 'halveringen', fed_first_hike: 'første renteheving', fed_first_cut: 'første rentekutt', fed_last_hike: 'siste renteheving', thanksgiving: 'Thanksgiving', black_friday: 'Black Friday', christmas: 'julaften', newyear: 'nyttår', easter: 'påske', crypto_etf: 'at krypto-ETF-ene startet', election_day: 'valgdagen i USA', midterm_day: 'midtvalget i USA' };
+  const lower = s2 => /^[A-ZÆØÅ][a-zæøå]/.test(s2) && !/^(Bitcoin|Thanksgiving|Black|Labor|Jackson|Santa|Halloween|Fed|SEC|Nasdaq|S&P|VIX|MVRV|ETF|Elliott|Wyckoff)/.test(s2) ? s2[0].toLowerCase() + s2.slice(1) : s2;
+  function describe(e, A, done, cur, st) {
+    const box = el('div', 'chdesc'), H = S.h, yr = r => new Date(r.d * DAY).getUTCFullYear();
+    box.append(el('p', 'lead', e.desc));
+    const v = done.filter(r => r.path.length > H).map(r => ({ r, x: r.path[H] }));
+    if (!v.length) { box.append(el('p', 'sum', `Ingen av de tidligere gangene har ${hLab(H)} med kursdata etterpå ennå.`)); return box; }
+    const up = v.filter(o => o.x > 1).length, srt = [...v].sort((a, b) => a.x - b.x), lo = srt[0], hi = srt[srt.length - 1], md = quant(v.map(o => o.x), 0.5);
+    const p = el('p', 'sum'), b = t => el('b', null, t), tx = t => document.createTextNode(t);
+    p.append(tx(`${A.name} har vært gjennom dette ${v.length} ${v.length === 1 ? 'gang' : 'ganger'} med ${hLab(H)} kursdata etterpå (${v.map(o => yr(o.r)).join(', ')}). ${hLab(H)[0].toUpperCase() + hLab(H).slice(1)} senere var kursen høyere `), b(`${up} av ${v.length}`), tx(' ganger, med en median på '), b(pct(md)), tx('.'));
+    if (v.length >= 2) p.append(tx(' Svakest gikk det i '), b(`${yr(lo.r)} (${pct(lo.x)})`), tx(', sterkest i '), b(`${yr(hi.r)} (${pct(hi.x)})`), tx('.'));
+    if (st && st.nFull >= 2 && st.mn != null) p.append(tx(` Det første året falt kursen typisk ${pct(st.mn)} på det laveste, rundt dag ${Math.round(st.mnD)}.`));
+    box.append(p);
+    if (cur) box.append(el('p', 'sum', `Siste gang var ${dmy(cur.d)} – i dag er dag ${cur.avail}, og kursen er ${pct(cur.path[cur.path.length - 1])} siden da.`));
+    if (v.length < 5) box.append(el('p', 'sum small', 'Få tilfeller – se det som historikk, ikke som en regel.'));
+    return box;
   }
   window.EVENTS = { render, _S: S, _study: study, _search: search, _halv: halvCycles };
 })();

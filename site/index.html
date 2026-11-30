@@ -182,6 +182,9 @@ button.mcell { cursor: pointer; } button.mcell:hover { background: var(--soft); 
 .tadd { justify-content: flex-start; gap: 6px; margin-top: 4px; }
 .dkv { display: flex; justify-content: space-between; gap: 10px; font-size: .82rem; padding: 2px 2px; } .dkv b { font-weight: 500; font-variant-numeric: tabular-nums; }
 .wl .row { padding-top: 0; }
+.evq { display: grid; gap: 2px; } .evq h2 { font-size: 1.12rem; } .evq .muted { font-size: .8rem; }
+.chdesc { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; font-size: .9rem; line-height: 1.55; max-width: 92ch; }
+.chdesc p { margin: 0; } .chdesc .lead { color: var(--fg); } .chdesc .sum { color: var(--muted); } .chdesc b { color: var(--fg); font-weight: 600; }
 .zbrush { position: absolute; top: 0; bottom: 28px; z-index: 6; pointer-events: none; background: color-mix(in srgb, var(--blue) 16%, transparent); border-left: 1px solid color-mix(in srgb, var(--blue) 60%, transparent); border-right: 1px solid color-mix(in srgb, var(--blue) 60%, transparent); }
 details.evdesc > summary { list-style: none; cursor: pointer; color: var(--muted); font-size: .86rem; } details.evdesc > summary::-webkit-details-marker { display: none; }
 .coin.on { border-color: var(--fg); box-shadow: inset 0 0 0 1px var(--fg); }
@@ -409,14 +412,7 @@ footer a { color: inherit; }
         <div data-p="data" hidden><div class="row"><h3>Datavindu</h3><span class="muted small">pek i grafen</span></div><div id="tm-dwin"></div></div>
       </div><nav class="rtabs" id="tm-rtabs" aria-label="Sidepanel"></nav></aside>
     </div>
-    <div class="card" id="tm-levels-card">
-      <div class="row"><h2 id="tm-lv-title">Viktige nivåer</h2><span class="muted small">Trykk for hvorfor · pek for å se i grafen</span></div>
-      <div class="lvs" id="tm-levels"></div>
-    </div>
-    <div class="card">
-      <h2 id="tm-ex-title">Hva betyr dette?</h2>
-      <div class="explain" id="tm-explain"></div>
-    </div>
+
   </section>
 
   <section id="ta" role="tabpanel" aria-labelledby="tab-ta" class="stack"  hidden>
