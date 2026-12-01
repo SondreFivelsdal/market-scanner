@@ -43,7 +43,7 @@ p { margin: 0; }
 .ptitle { display: flex; align-items: baseline; gap: 12px; padding-top: 2px; }
 /* toppmeny */
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 6px 16px; margin: 0 -14px; padding: max(6px, env(safe-area-inset-top)) 14px 0; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
-.brand { display: flex; align-items: center; gap: 8px; white-space: nowrap; color: var(--fg); padding-bottom: 6px; } .brand svg { color: var(--up); }
+.brand { text-decoration: none; display: flex; align-items: center; gap: 8px; white-space: nowrap; color: var(--fg); padding-bottom: 6px; } .brand svg { color: var(--up); }
 .topbar .upd { margin-left: auto; font-size: .78rem; color: var(--muted); white-space: nowrap; padding-bottom: 6px; } .topbar #theme-btn { margin-bottom: 6px; }
 .tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
 .tabs::-webkit-scrollbar { display: none; }
@@ -413,7 +413,7 @@ footer a { color: inherit; }
 <body>
 <div id="app">
   <header class="topbar">
-    <div class="brand"><svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true"><path d="M5 23l7-8 5 4 10-12" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Market Scanner</b></div>
+    <a class="brand" href="#tab=dash" id="brand" title="Til Oversikt"><svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true"><path d="M5 23l7-8 5 4 10-12" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Market Scanner</b></a>
     <nav class="tabs" role="tablist" aria-label="Sider" id="faner">
       <button role="tab" data-tab="dash" id="tab-dash">Oversikt</button>
       <button role="tab" data-tab="lib" id="tab-lib">Grafbibliotek</button>

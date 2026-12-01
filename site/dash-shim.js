@@ -18,12 +18,16 @@
   const readParams = () => { const p = {}; new URLSearchParams(location.hash.slice(1)).forEach((v, k) => { p[k] = v; }); return p; };
   let params = readParams();
   window.addEventListener('hashchange', () => { params = readParams(); schedule(); });
+  window.addEventListener('popstate', () => { params = readParams(); schedule(); });
   const css = getComputedStyle(document.documentElement);
   const colors = () => ['--c1', '--c2', '--c3'].map(v => css.getPropertyValue(v).trim() || '#3b82f6');
   window.dash = {
     data(name, o) { if (!store[name]) { if (o && o.peek) return null; if (!FILES[name]) return { status: 'missing', data: null }; fetchSet(name); } return store[name]; }, // peek: ikke start lasting
     params: () => ({ ...params }),
-    setParams(p) { params = { ...params, ...p }; const s = new URLSearchParams(params).toString(); history.replaceState(null, '', '#' + s); schedule(); },
+    // fane, graf, hendelse og coin blir egne steg i nettleserhistorikken (tilbake-knappen virker); små valg erstatter bare adressen
+    setParams(p) { const old = params; params = { ...params, ...p }; for (const k of Object.keys(params)) if (params[k] == null || params[k] === '') delete params[k];
+      const nav = ['tab', 'c', 'ev', 'coin'].some(k => String(old[k] ?? '') !== String(params[k] ?? '')), s = '#' + new URLSearchParams(params).toString();
+      if (s !== location.hash) history[nav ? 'pushState' : 'replaceState'](null, '', s); schedule(); },
     setLink() {},
     onData(fn) { subs.push(fn); if (Object.values(store).some(s => s.status === 'ok')) schedule(); },
     get colors() { return colors(); }

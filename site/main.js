@@ -6,7 +6,8 @@
   window.NAMES = { BTC: 'Bitcoin', ETH: 'Ethereum', SOL: 'Solana', XRP: 'XRP', ADA: 'Cardano', POL: 'Polygon', SAND: 'The Sandbox' };
   const tabNow = () => { const p = dash.params().tab; return TABS.includes(p) ? p : 'dash'; };
   const tb = document.getElementById('theme-btn'); if (tb) tb.addEventListener('click', () => { const l = document.documentElement.dataset.theme !== 'light'; try { localStorage.setItem('ms-theme', l ? 'light' : 'dark'); } catch (e) { /* ignorer */ } location.reload(); });
-  document.querySelectorAll('#faner [data-tab]').forEach(b => b.addEventListener('click', () => { dash.setParams({ tab: b.dataset.tab }); window.scrollTo({ top: 0 }); }));
+  (() => { const br = document.getElementById('brand'); if (br) br.addEventListener('click', e => { e.preventDefault(); dash.setParams({ tab: 'dash', c: null }); window.scrollTo({ top: 0 }); }); })();
+  document.querySelectorAll('#faner [data-tab]').forEach(b => b.addEventListener('click', () => { dash.setParams({ tab: b.dataset.tab, c: null }); window.scrollTo({ top: 0 }); }));
   function draw() {
     const tab = tabNow();
     document.querySelectorAll('#faner [data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab ? 'true' : 'false'));
