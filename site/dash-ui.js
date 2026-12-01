@@ -22,7 +22,7 @@
     coins().forEach(s => KL.all(s, '1d', s === 'BTC' ? 2 : 1).then(B => { S.K[s] = B; if (s === 'BTC') { const e = KL.closedEnd(B); H.mark('klines', B[e].ct); } draw(); }).catch(e => { S.K[s] = S.K[s] || null; if (s === 'BTC') H.fail('klines', e.message); draw(); }));
     get(`https://data-api.binance.vision/api/v3/ticker/24hr?symbols=${encodeURIComponent(JSON.stringify(coins().map(s => s + 'USDT')))}`).then(a => { S.tick = Object.fromEntries(a.map(x => [x.symbol.replace('USDT', ''), { p: +x.lastPrice, chg: +x.priceChangePercent / 100, qv: +x.quoteVolume }])); draw(); }).catch(() => draw());
     get('https://api.coingecko.com/api/v3/global').then(j => { S.glob = j && j.data; H.mark('global', S.glob && S.glob.updated_at ? S.glob.updated_at * 1000 : Date.now()); draw(); }).catch(e => { H.fail('global', e.message); draw(); });
-    get('https://api.alternative.me/fng/?limit=400').then(j => { S.fng = (j.data || []).map(x => +x.value).reverse(); S.fngCls = j.data && j.data[0] && j.data[0].value_classification; if (j.data && j.data[0]) H.mark('fng', (+j.data[0].timestamp + 86399) * 1000); draw(); }).catch(e => { H.fail('fng', e.message); draw(); });
+    get('https://api.alternative.me/fng/?limit=1500').then(j => { S.fng = (j.data || []).map(x => +x.value).reverse(); S.fngCls = j.data && j.data[0] && j.data[0].value_classification; if (j.data && j.data[0]) H.mark('fng', (+j.data[0].timestamp + 86399) * 1000); draw(); }).catch(e => { H.fail('fng', e.message); draw(); });
   }
 
   // ---------------------------------------------------------------- beregninger
@@ -106,8 +106,8 @@
   // ---------------------------------------------------------------- tegning
   function draw() {
     const root = document.getElementById('dash-in'); if (!root || document.getElementById('dash').hidden) return;
-    if (!S.built) { S.built = true; root.replaceChildren(...['strip', 'reg', 'main', 'ind'].map(id => { const d = el('div'); d.id = 'd-' + id; return d; })); document.getElementById('d-main').className = 'dgrid'; }
-    drawReg(); drawStrip(); drawMain(); drawInd();
+    if (!S.built) { S.built = true; root.replaceChildren(...['strip', 'reg', 'tab', 'main'].map(id => { const d = el('div'); d.id = 'd-' + id; return d; })); document.getElementById('d-tab').className = 'dtab'; }
+    drawReg(); drawStrip(); drawTables(); drawMain();
   }
   function drawReg() {
     const box = document.getElementById('d-reg'), R = regime(); box.className = 'regime';
@@ -133,8 +133,6 @@
     const V = B ? vol30(B) : null, fg = S.fng && S.fng[S.fng.length - 1], vol24 = g && g.total_volume && g.total_volume.usd;
     const fgc = fg == null ? '' : fg <= 25 ? 'down' : fg >= 75 ? 'up' : '', old = k => window.HEALTH && HEALTH.state(k) === 'late' ? ' · ⚠ forsinket' : '';
     box.replaceChildren(
-      cell('Bitcoin', usd(t.BTC ? t.BTC.p : B && B[B.length - 1].c), t.BTC ? pct(t.BTC.chg) + ' 24t' : '', cls(t.BTC && t.BTC.chg), B && spark(B.slice(-90).map(b => b.c)), goTab('terminal', { coin: 'BTC' })),
-      cell('Ethereum', usd(t.ETH ? t.ETH.p : E && E[E.length - 1].c), t.ETH ? pct(t.ETH.chg) + ' 24t' : '', cls(t.ETH && t.ETH.chg), E && spark(E.slice(-90).map(b => b.c)), goTab('terminal', { coin: 'ETH' })),
       cell('Total markedsverdi', usd(tot), g && g.market_cap_change_percentage_24h_usd != null ? pct(g.market_cap_change_percentage_24h_usd / 100) + ' 24t' + old('global') : 'CoinGecko', cls(g && g.market_cap_change_percentage_24h_usd)),
       cell('BTC-dominans', dom != null ? nf(dom, { maximumFractionDigits: 1 }) + ' %' : '–', edom != null ? `ETH ${nf(edom, { maximumFractionDigits: 1 })} %` : ''),
       cell('Altcoins (uten BTC)', tot && dom != null ? usd(tot * (1 - dom / 100)) : '–', tot && dom != null && edom != null ? `uten BTC og ETH: ${usd(tot * (1 - (dom + edom) / 100))}` : ''),
@@ -149,9 +147,9 @@
       const rg = el('div', 'tgroup'); [[182, '6M'], [365, '1Å'], [1095, '3Å'], [3000, 'Alt']].forEach(([n, l]) => { const b = el('button', 'tb', l); b.type = 'button'; b.dataset.n = n; b.addEventListener('click', () => { S.rng = n; range(); }); rg.append(b); });
       const sh = el('div', 'tgroup'); [['e200', '200d', '--orange'], ['rp', 'Realisert pris', '#d6336c'], ['w200', '200W', '--purple']].forEach(([k, l]) => { const b = el('button', 'tb', l); b.type = 'button'; b.dataset.k = k; b.addEventListener('click', () => { S.show[k] = !S.show[k]; lines(); }); sh.append(b); });
       ctl.append(rg, sh); hd.append(ttl, ctl); const host = el('div', 'dhost'); c.append(hd, host);
-      const side = el('div', 'card tight'); side.id = 'd-rel'; const rec = el('div', 'card tight'); rec.id = 'd-rec'; const right = el('div', 'stack'); right.append(side, rec); box.append(c, right); S.host = host; S.rg = rg; S.sh = sh; }
+      box.append(c); S.host = host; S.rg = rg; S.sh = sh; }
     if (!S.ch && S.K.BTC && window.LightweightCharts) mkChart();
-    lines(); drawRel(); drawRecent();
+    lines(); drawRecent();
   }
   function mkChart() { const LW = window.LightweightCharts;
     S.ch = LW.createChart(S.host, { autoSize: true, localization: { locale: 'nb-NO', dateFormat: 'dd.MM.yy' }, layout: { background: { type: 'solid', color: css('--panel') }, textColor: css('--muted'), fontFamily: getComputedStyle(document.body).fontFamily, fontSize: 11 },
@@ -171,17 +169,6 @@
     S.sh.querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', S.show[b.dataset.k] ? 'true' : 'false'); if (b.dataset.k === 'rp' && !C) b.title = 'Realisert pris (Coin Metrics) er ikke lastet'; });
   }
   function range() { if (!S.ch || !S.K.BTC) return; const B = S.K.BTC, last = B[B.length - 1].t / 1000; S.ch.timeScale().setVisibleRange({ from: Math.max(B[0].t / 1000, last - S.rng * 86400), to: last }); S.rg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === S.rng ? 'true' : 'false')); }
-  function drawRel() {
-    const box = document.getElementById('d-rel'); if (!box) return; const R = rel().sort((a, b) => (b.vb ?? -9) - (a.vb ?? -9));
-    const t = el('table', 't compact rel'), hr = el('tr'); ['', 'Pris', '24t', '7d', '30d', 'mot BTC'].forEach((x, i) => hr.append(el('th', i ? '' : 'l', x))); t.append(hr);
-    const mx = Math.max(0.05, ...R.map(x => Math.abs(x.vb || 0)));
-    for (const x of R) { const tr = el('tr', 'evrow'); tr.tabIndex = 0; tr.title = `Åpne ${names()[x.s] || x.s} i grafen`; const go = goTab('terminal', { coin: x.s }); tr.addEventListener('click', go); tr.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-      const n = el('td', 'l'); n.append(el('b', null, x.s)); const bar = el('td', 'barc'); if (x.s !== 'BTC' && x.vb != null) { const w = el('span', 'bar ' + cls(x.vb)); w.style.width = Math.round(Math.abs(x.vb) / mx * 50) + '%'; w.style[x.vb > 0 ? 'left' : 'right'] = '50%'; bar.append(w, el('span', 'bv ' + cls(x.vb), pct(x.vb, 0))); } else bar.append(el('span', 'muted', '–'));
-      tr.append(n, el('td', null, usd(x.p)), el('td', cls(x.d1), pct(x.d1)), el('td', cls(x.d7), pct(x.d7, 0)), el('td', cls(x.d30), pct(x.d30, 0)), bar); t.append(tr); }
-    const hd = el('div', 'row'); hd.append(el('h3', null, 'Relativ styrke'), el('span', 'muted small', '30 d mot BTC'));
-    const tw = el('div', 'tw'); tw.append(t); box.replaceChildren(hd, tw);
-  }
-  // nylige hendelser (siste 30 dager) fra Historikk, med hvordan BTC gikk 30 dager etter de tidligere gangene
   function drawRecent() {
     const box = document.getElementById('d-rec'); if (!box) return; const hd = el('div', 'row'); hd.append(el('h3', null, 'Nylig i markedet'), el('span', 'muted small', 'BTC 30 d etter, før'));
     const d = dash.data('events'), m = d && d.status === 'ok' ? d.data : null; if (!m) { box.replaceChildren(hd, el('p', 'muted small', d && d.status === 'error' ? 'Hendelsesdata er ikke tilgjengelige.' : 'Henter …')); return; }
@@ -199,20 +186,56 @@
       const nm = (r.e.labels && r.e.labels[r.ds]) || r.e.name; b.append(el('span', 'd', new Date(r.d0 * DAY).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short', timeZone: 'UTC' })), el('span', 'nm', nm), el('span', 'r ' + cls(md), md == null ? '–' : `${pct(md, 0)} · n=${v.length}`)); return b; });
     const l = el('div', 'recent'); l.append(...out); box.replaceChildren(hd, out.length ? l : el('p', 'muted small', 'Ingen registrerte hendelser siste 30 dager.'));
   }
-  function drawInd() {
-    const box = document.getElementById('d-ind'); box.className = 'dind'; const cy = dash.data('cycle'), C = cy && cy.status === 'ok' ? cy.data : null, mc = window.MACRO && MACRO.summary(), w = C && C.w ? C.w.slice(-156) : null, n = C && C.now;
-    const zc = v => v == null ? '' : v > 0.8 ? 'down' : v < 0.2 ? 'up' : '';
-    const items = [
-      cell('MVRV', n && n.mvrv != null ? nf(n.mvrv, { maximumFractionDigits: 2 }) : '–', n && n.mvrv != null ? (n.mvrv < 1 ? 'under realisert pris' : n.mvrv > 3 ? 'overopphetet sone' : 'pris / realisert pris') : 'Coin Metrics', n && n.mvrv != null ? (n.mvrv < 1 ? 'up' : n.mvrv > 3 ? 'down' : '') : '', w && spark(w.map(r => r[7]), 110, 30), goTab('syklus')),
-      cell('MVRV-Z', n && n.z != null ? nf(n.z, { maximumFractionDigits: 2 }) : '–', 'markedsverdi mot realisert, i std.avvik', '', w && spark(w.map(r => r[5]), 110, 30), goTab('syklus')),
-      cell('Syklusrisiko', n && n.risk != null ? nf(n.risk, { maximumFractionDigits: 2 }) : '–', 'beregnet 0–1 (lav = billig historisk)', zc(n && n.risk), w && spark(w.map(r => r[6]), 110, 30), goTab('syklus')),
-      cell('200-ukerslinja', n && n.vs200 != null ? pct(n.vs200, 0) : '–', n && n.w200 ? `linja ${usd(n.w200)}` : '', n ? cls(n.vs200) : '', w && spark(w.map(r => r[2] ? r[1] / r[2] : null), 110, 30), goTab('syklus')),
-      cell('50-ukerslinja', n && n.vs50 != null ? pct(n.vs50, 0) : '–', n && n.w50 ? `linja ${usd(n.w50)}` : '', n ? cls(n.vs50) : '', w && spark(w.map(r => r[3] ? r[1] / r[3] : null), 110, 30), goTab('syklus')),
-      cell('Makro', mc ? mc.label : '–', mc ? `${mc.counts.gronn} av ${mc.counts.gronn + mc.counts.gul + mc.counts.rod} drivere grønne` : 'makrodata ikke lastet', mc ? mc.cls : '', null, goTab('makro')),
-      cell('Siden rekorden', n && n.weeksSinceAth != null ? `${n.weeksSinceAth} uker` : '–', n && n.ath ? `topp ${usd(n.ath)}` : '', '', null, goTab('syklus'))];
-    const hd = el('div', 'row'); hd.append(el('h3', null, 'Indikatorer'), el('span', 'muted small', 'Bitcoin · ukesdata · trykk for detaljer'));
-    const g = el('div', 'mstrip ind'); g.append(...items); box.replaceChildren(hd, g);
+  // ---------------------------------------------------------------- aktivatabell, indikatortabell og målere (som hos IntoTheCryptoverse)
+  const TRAD = ['SPX', 'NDX', 'OSEBX', 'GOLD', 'SILVER', 'OIL'];
+  function serOf(k) { const d = dash.data('events'), A = d && d.status === 'ok' ? d.data.assets[k] : null;
+    if (A) { if (!A._s) { const t = []; let p = 0; for (const x of A.t) { p += x; t.push(p); } A._s = { t, c: A.c, name: A.name, kind: A.kind }; } return A._s; }
+    const B = S.K[k]; if (!B) return null; const e = KL.closedEnd(B); return { t: B.slice(0, e + 1).map(b => Math.floor(b.t / DAY)), c: B.slice(0, e + 1).map(b => b.c), name: names()[k] || k, kind: 'krypto' }; }
+  const atD = (T, d) => { let lo = 0, hi = T.t.length - 1; if (!T.t.length || d < T.t[0]) return -1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (T.t[m] <= d) lo = m; else hi = m - 1; } return lo; };
+  function assetRow(k) { const T = serOf(k); if (!T || T.c.length < 30) return null; const n = T.c.length, live = S.tick && S.tick[k], px = live ? live.p : T.c[n - 1], d0 = T.t[n - 1];
+    const back = days => { const j = atD(T, d0 - days); return j < 0 || T.t[0] > d0 - days ? null : px / T.c[j] - 1; };
+    let mx = 0; for (const c of T.c) mx = Math.max(mx, c); mx = Math.max(mx, px); const m = [], r = []; let sum = 0; for (let i = 0; i < n; i++) { sum += T.c[i]; if (i >= 200) sum -= T.c[i - 200]; if (i >= 199) r.push(T.c[i] / (sum / 200)); }
+    const cur = r.length ? px / (sum / 200) : null, lvl = cur != null && r.length > 250 ? r.filter(x => x < cur).length / r.length : null; void m;
+    return { k, name: T.name, kind: T.kind || 'krypto', px, d1: live ? live.chg : n > 1 ? T.c[n - 1] / T.c[n - 2] - 1 : null, d30: back(30), y1: back(365), dd: px / mx - 1, lvl, at: d0 }; }
+  function drawTables() {
+    const box = document.getElementById('d-tab'); if (!box) return;
+    if (!box.dataset.b) { box.dataset.b = 1; const a = el('div', 'card tight'); a.id = 'd-assets'; const b = el('div', 'card tight'); b.id = 'd-itab'; const r = el('div', 'stack'); const g = el('div', 'card tight'); g.id = 'd-gauge'; const rec = el('div', 'card tight'); rec.id = 'd-rec'; r.append(g, rec); box.append(a, b, r); }
+    // aktiva
+    { const rows = [...coins(), ...TRAD].map(assetRow).filter(Boolean), t = el('table', 't compact atab'), hr = el('tr');
+      [['Navn', 'l'], ['Pris'], ['24t'], ['30 d'], ['1 år'], ['Fra topp'], ['Prisnivå', '', 'Kurs mot 200-dagerssnittet, som persentil i egen historikk: 0 = lavest, 1 = høyest']].forEach(([x, c, ti]) => { const th = el('th', c || null, x); if (ti) th.title = ti; hr.append(th); }); t.append(hr);
+      let sec = null; rows.forEach(x => { const grp = x.kind === 'krypto' ? 'Krypto' : 'Tradisjonelle markeder'; if (grp !== sec) { sec = grp; const tr = el('tr', 'sec'); const td = el('td', 'l', grp); td.colSpan = 7; tr.append(td); t.append(tr); }
+        const tr = el('tr', 'evrow'); tr.tabIndex = 0; const go = x.kind === 'krypto' && coins().includes(x.k) ? goTab('terminal', { coin: x.k }) : goTab('lib', { c: 'roi_run' }); tr.addEventListener('click', go); tr.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+        tr.title = x.kind === 'krypto' ? `Åpne ${x.name} i grafen` : `Sist ${new Date(x.at * DAY).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short' })}`;
+        const lv = el('td', 'lvl'); if (x.lvl != null) { const bar = el('span', 'lvb'), f = el('i'); f.style.width = Math.round(x.lvl * 100) + '%'; f.style.background = window.LIBC ? LIBC.riskCol(x.lvl) : 'var(--blue)'; bar.append(f); lv.append(el('b', null, nf(x.lvl, { minimumFractionDigits: 2, maximumFractionDigits: 2 })), bar); } else lv.textContent = '–';
+        tr.append(el('td', 'l', x.name), el('td', null, usd(x.px)), el('td', cls(x.d1), pct(x.d1)), el('td', cls(x.d30), pct(x.d30, 0)), el('td', cls(x.y1), pct(x.y1, 0)), el('td', 'muted', pct(x.dd, 0)), lv); t.append(tr); });
+      const hd = el('div', 'row'); hd.append(el('h3', null, 'Aktiva'), el('span', 'muted small', 'krypto live · andre siste sluttkurs')); const tw = el('div', 'tw'); tw.append(t); document.getElementById('d-assets').replaceChildren(hd, rows.length ? tw : el('p', 'muted small', 'Henter kurser …')); }
+    // indikatorer: nå og for 1 måned, 1 år og 4 år siden
+    { const cy = dash.data('cycle'), w = cy && cy.status === 'ok' ? cy.data.w : null, BT = serOf('BTC'), F = S.fng, rows = [];
+      const wv = (j, f) => days => { if (!w || !w.length) return null; const d = w[w.length - 1][0] - days; let k = w.length - 1; while (k > 0 && w[k][0] > d) k--; const r = w[k]; return r && Math.abs(r[0] - d) < 10 ? f(r) : null; };
+      const dv = f => days => { if (!BT) return null; const n = BT.c.length, j = atD(BT, BT.t[n - 1] - days); return j < 200 ? null : f(j); };
+      const sma200 = j => { let s2 = 0; for (let i = j - 199; i <= j; i++) s2 += BT.c[i]; return s2 / 200; }, vol = j => { if (j < 31) return null; let m2 = 0; const r = []; for (let i = j - 29; i <= j; i++) { const x = Math.log(BT.c[i] / BT.c[i - 1]); r.push(x); m2 += x; } m2 /= 30; return Math.sqrt(r.reduce((a, x) => a + (x - m2) ** 2, 0) / 29) * Math.sqrt(365); };
+      const ddv = j => { let mx = 0; for (let i = 0; i <= j; i++) mx = Math.max(mx, BT.c[i]); return BT.c[j] / mx - 1; };
+      const n2 = d => v => v == null ? '–' : nf(v, { minimumFractionDigits: d, maximumFractionDigits: d }), pc = v => v == null ? '–' : pct(v, 0);
+      [['Syklusrisiko', wv(6, r => r[6]), n2(2), 'risk_hist', 'Vårt risikomål 0–1'], ['MVRV', wv(7, r => r[7]), n2(2), 'rp', 'Kurs / realisert pris'], ['MVRV-Z', wv(5, r => r[5]), n2(2), 'mvrvz', ''],
+        ['Mot realisert pris', wv(4, r => r[4] ? r[1] / r[4] - 1 : null), pc, 'rp', ''], ['Mot 200-ukerslinja', wv(2, r => r[2] ? r[1] / r[2] - 1 : null), pc, 'ma_200w', ''], ['Mayer-multippel', dv(j => BT.c[j] / sma200(j)), n2(2), 'mayer', 'Kurs / 200-dagerssnitt'],
+        ['Fall fra rekord', dv(ddv), pc, 'dd', ''], ['Volatilitet 30 d', dv(vol), v => v == null ? '–' : nf(v * 100, { maximumFractionDigits: 0 }) + ' %', 'vol', 'I året'], ['1-års avkastning', dv(j => { const k = atD(BT, BT.t[j] - 365); return k < 0 ? null : BT.c[j] / BT.c[k] - 1; }), pc, 'roi_run', ''],
+        ['Fear & Greed', days => F && F.length > days ? F[F.length - 1 - days] : null, n2(0), 'fng_color', '0–100']].forEach(([nm, fn, fmt, id, ti]) => rows.push({ nm, v: [0, 30, 365, 1461].map(fn), fmt, id, ti }));
+      const t = el('table', 't compact itab'), hr = el('tr'); ['Bitcoin', 'Nå', '1 mnd', '1 år', '4 år'].forEach((x, i) => hr.append(el('th', i ? '' : 'l', x))); t.append(hr);
+      rows.forEach(r => { const tr = el('tr', 'evrow'); tr.tabIndex = 0; tr.title = `${r.ti ? r.ti + ' · ' : ''}Åpne grafen i Grafbiblioteket`; const go = goTab('lib', { c: r.id }); tr.addEventListener('click', go); tr.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+        tr.append(el('td', 'l', r.nm), el('td', 'now', r.fmt(r.v[0]))); r.v.slice(1).forEach(v => { const td = el('td', 'past'); if (v != null && r.v[0] != null) td.append(el('span', 'ar', r.v[0] > v ? '▲' : r.v[0] < v ? '▼' : '')); td.append(document.createTextNode(r.fmt(v))); tr.append(td); }); t.append(tr); });
+      const hd = el('div', 'row'); hd.append(el('h3', null, 'Indikatorer'), el('span', 'muted small', '▲▼ = nå mot da · trykk for graf')); const tw = el('div', 'tw'); tw.append(t); document.getElementById('d-itab').replaceChildren(hd, tw); }
+    drawGauges();
   }
+  // tre små målere: syklusrisiko, Fear & Greed og andel makrodrivere i medvind
+  function gauge(v, label, sub, col) { const W2 = 150, cx = 75, cy = 70, R = 58, r = 44, s = sv('svg', { viewBox: `0 0 ${W2} 84`, class: 'gauge2', role: 'img', 'aria-label': `${label} ${v == null ? 'ukjent' : nf(v, { maximumFractionDigits: 2 })}` }), P = (a, rad) => [cx - rad * Math.cos(a), cy - rad * Math.sin(a)];
+    for (let k = 0; k < 20; k++) { const a0 = Math.PI * k / 20, a1 = Math.PI * (k + 1) / 20 - 0.01, [x1, y1] = P(a0, R), [x2, y2] = P(a1, R), [x3, y3] = P(a1, r), [x4, y4] = P(a0, r); s.append(sv('path', { d: `M${x1} ${y1}A${R} ${R} 0 0 1 ${x2} ${y2}L${x3} ${y3}A${r} ${r} 0 0 0 ${x4} ${y4}Z`, fill: col((k + 0.5) / 20), opacity: v == null ? 0.25 : 0.9 })); }
+    if (v != null) { const [nx, ny] = P(Math.PI * Math.max(0, Math.min(1, v)), R + 2); s.append(sv('line', { x1: cx, y1: cy, x2: nx, y2: ny, stroke: css('--fg'), 'stroke-width': 2.5, 'stroke-linecap': 'round' }), sv('circle', { cx, cy, r: 4, fill: css('--fg') })); }
+    const d = el('div', 'gbox'); d.append(s, el('b', null, sub), el('span', 'muted small', label)); return d; }
+  function drawGauges() { const box = document.getElementById('d-gauge'); if (!box) return; const cy = dash.data('cycle'), n = cy && cy.status === 'ok' ? cy.data.now : null, fg = S.fng && S.fng.length ? S.fng[S.fng.length - 1] : null, mc = window.MACRO && MACRO.summary();
+    const rg = x => window.LIBC ? LIBC.riskCol(x) : '#888', gr = x => `rgb(${Math.round(239 - 201 * x)},${Math.round(83 + 83 * x)},${Math.round(80 + 74 * x)})`, tot = mc ? mc.counts.gronn + mc.counts.gul + mc.counts.rod : 0;
+    const g = el('div', 'gauges'); g.append(gauge(n && n.risk, 'Syklusrisiko', n && n.risk != null ? nf(n.risk, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '–', rg), gauge(fg == null ? null : fg / 100, 'Fear & Greed', fg == null ? '–' : String(fg), gr), gauge(tot ? mc.counts.gronn / tot : null, 'Makro i medvind', tot ? `${mc.counts.gronn} av ${tot}` : '–', gr));
+    g.querySelectorAll('.gbox').forEach((b, i) => { b.tabIndex = 0; b.title = 'Åpne'; b.addEventListener('click', goTab(['syklus', 'fng', 'makro'][i])); });
+    const hd = el('div', 'row'); hd.append(el('h3', null, 'Målere'), el('span', 'badge', 'Beregnet')); box.replaceChildren(hd, g); }
   function render() { if (typeof KL === 'undefined' || typeof RG === 'undefined') return; dash.data('cycle'); dash.data('events'); load(); draw(); }
   window.DASHUI = { render, _S: S, regime };
 })();

@@ -194,6 +194,38 @@ button.mcell { cursor: pointer; } button.mcell:hover { background: var(--soft); 
 .rlks { display: inline-flex; gap: 6px; margin-left: 6px; } .rlk { font: inherit; font-size: .72rem; color: var(--blue); background: none; border: 0; padding: 0; cursor: pointer; } .rlk:hover { text-decoration: underline; } .rlk::after { content: ' →'; }
 .xlinks { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 4px 18px; }
 .xl { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'n v' 's g'; align-items: center; gap: 0 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: .86rem; } .xl > :nth-child(1) { grid-area: n; } .xl > b { grid-area: v; text-align: right; } .xl > .muted { grid-area: s; } .xl > svg { grid-area: g; width: 96px; height: 24px; }
+/* grafbibliotek */
+.libgrid { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 14px; align-items: start; }
+.libside { position: sticky; top: 52px; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; max-height: calc(100vh - 64px); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 8px; }
+.libnav { overflow-y: auto; display: grid; align-content: start; gap: 2px; scrollbar-width: thin; }
+.lsec > summary { list-style: none; cursor: pointer; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 8px 6px 4px; font-weight: 600; } .lsec > summary::-webkit-details-marker { display: none; }
+.lsec > summary::after { content: ' ›'; } .lsec[open] > summary::after { content: ' ⌄'; } .lsec[open] > summary { color: var(--fg); }
+.lni { display: block; width: 100%; text-align: left; font: inherit; font-size: .84rem; color: var(--muted); background: none; border: 0; border-radius: 4px; padding: 5px 10px; cursor: pointer; }
+.lni:hover { color: var(--fg); background: var(--soft); } .lni.on { color: var(--fg); background: color-mix(in srgb, var(--blue) 16%, transparent); box-shadow: inset 2px 0 0 var(--blue); }
+.libmain { display: grid; gap: 10px; min-width: 0; align-content: start; }
+.lcat { margin-top: 6px; } .lcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.lcard { position: relative; } .lcb { display: grid; gap: 4px; width: 100%; height: 100%; text-align: left; font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px 10px; cursor: pointer; align-content: start; }
+.lcb:hover { border-color: var(--axis); } .lcb b { font-size: .9rem; font-weight: 600; } .lcb .muted { line-height: 1.35; }
+.lthumb { width: 100%; height: 92px; display: block; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.lstar { position: absolute; top: 6px; right: 8px; font: inherit; font-size: 1rem; line-height: 1; color: var(--axis); background: none; border: 0; cursor: pointer; padding: 2px; } .lstar.on, .lstar:hover { color: #f5c542; }
+.lbar .lstar { position: static; font-size: 1.2rem; }
+.lbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 6px 8px; }
+.lctl { display: inline-flex; align-items: center; gap: 6px; font-size: .74rem; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; } .lctl .tgroup, .lctl select { text-transform: none; letter-spacing: 0; }
+.lhead { display: grid; gap: 2px; } .lhead h2 { font-size: 1.12rem; }
+.lchart { height: clamp(380px, 62vh, 640px); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; display: grid; align-content: start; }
+.lchart.auto { height: auto; padding: 8px; } .lchart.empty { height: 200px; place-items: center; } .lpane { position: relative; border-top: 1px solid var(--line); } .lpane:first-child { border-top: 0; }
+.linfo { display: grid; gap: 6px; max-width: 92ch; font-size: .9rem; line-height: 1.55; } .linfo h3 { margin-top: 6px; } .linfo .rlk::after { content: ' →'; }
+.t.heat td { text-align: center; padding: 4px 6px; font-size: .78rem; min-width: 52px; } .t.heat td.yr { font-weight: 600; border-left: 1px solid var(--line); } .t.heat tr.foot.first td, .t.heat tr.foot.first th { border-top: 2px solid var(--line); } .t.heat tr.foot th { color: var(--muted); }
+.lbars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; height: 340px; align-items: end; padding: 10px 4px 4px; }
+.lbar1 { display: grid; grid-template-rows: auto 1fr auto; height: 100%; align-items: end; justify-items: center; gap: 4px; font-size: .74rem; color: var(--muted); } .lbar1 i { width: 100%; border-radius: 3px 3px 0 0; opacity: .55; } .lbar1.on i { opacity: 1; } .lbar1.on .l, .lbar1.on .v { color: var(--fg); font-weight: 600; }
+@media (max-width: 1000px) { .libgrid { grid-template-columns: minmax(0, 1fr); } .libside { position: static; max-height: 40vh; } }
+.dtab { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(260px, .72fr); gap: 12px; align-items: start; }
+.atab td, .atab th, .itab td, .itab th { padding: 4px 6px; font-size: .8rem; } .atab tr.sec td { font-size: .66rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding-top: 8px; border-bottom: 1px solid var(--line); }
+.atab td.lvl { min-width: 82px; } .atab td.lvl b { font-weight: 500; display: block; text-align: right; } .lvb { display: block; width: 64px; margin-left: auto; height: 3px; background: var(--line); border-radius: 2px; margin-top: 2px; } .lvb i { display: block; height: 100%; border-radius: 2px; }
+.itab td.now { font-weight: 600; } .itab td.past { color: var(--muted); } .itab .ar { font-size: .62rem; margin-right: 3px; color: var(--axis); }
+.gauges { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; } .gbox { display: grid; justify-items: center; gap: 0; cursor: pointer; border-radius: 4px; padding: 2px 0 4px; } .gbox:hover { background: var(--soft); } .gbox b { font-size: .95rem; margin-top: -4px; } svg.gauge2 { width: 100%; max-width: 130px; height: auto; }
+@media (max-width: 1200px) { .dtab { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .dtab > .stack { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; } }
+@media (max-width: 760px) { .dtab, .dtab > .stack { grid-template-columns: minmax(0, 1fr); } }
 .zbrush { position: absolute; top: 0; bottom: 28px; z-index: 6; pointer-events: none; background: color-mix(in srgb, var(--blue) 16%, transparent); border-left: 1px solid color-mix(in srgb, var(--blue) 60%, transparent); border-right: 1px solid color-mix(in srgb, var(--blue) 60%, transparent); }
 details.evdesc > summary { list-style: none; cursor: pointer; color: var(--muted); font-size: .86rem; } details.evdesc > summary::-webkit-details-marker { display: none; }
 .coin.on { border-color: var(--fg); box-shadow: inset 0 0 0 1px var(--fg); }
@@ -384,6 +416,7 @@ footer a { color: inherit; }
     <div class="brand"><svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true"><path d="M5 23l7-8 5 4 10-12" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Market Scanner</b></div>
     <nav class="tabs" role="tablist" aria-label="Sider" id="faner">
       <button role="tab" data-tab="dash" id="tab-dash">Oversikt</button>
+      <button role="tab" data-tab="lib" id="tab-lib">Grafbibliotek</button>
       <button role="tab" data-tab="terminal" id="tab-terminal">Graf</button>
       <button role="tab" data-tab="ta" id="tab-ta">Teknisk</button>
       <button role="tab" data-tab="hendelser" id="tab-hendelser">Historikk</button>
@@ -399,6 +432,10 @@ footer a { color: inherit; }
 
   <section id="dash" role="tabpanel" aria-labelledby="tab-dash" class="stack">
     <div class="stack" id="dash-in"><p class="muted">Henter …</p></div>
+  </section>
+
+  <section id="lib" role="tabpanel" aria-labelledby="tab-lib" class="stack" hidden>
+    <div id="lib-in"><p class="muted">Henter …</p></div>
   </section>
 
   <section id="cmp" role="tabpanel" aria-labelledby="tab-cmp" class="stack" hidden>
@@ -473,6 +510,8 @@ footer a { color: inherit; }
 <script src="dash-ui.js?v=19"></script>
 <script src="rp-ui.js?v=19"></script>
 <script src="cmp-ui.js?v=19"></script>
+<script src="lib-charts.js?v=19"></script>
+<script src="lib-ui.js?v=19"></script>
 <script src="trig-ui.js?v=19"></script>
 <script src="fng-ui.js?v=19"></script>
 <script src="hist-ui.js?v=19"></script>
