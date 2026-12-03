@@ -29,6 +29,7 @@
     long: '<rect x="3" y="3" width="14" height="7" fill="none" stroke="#089981" stroke-width="1.3"/><rect x="3" y="10" width="14" height="6" fill="none" stroke="#f23645" stroke-width="1.3"/>',
     short: '<rect x="3" y="4" width="14" height="6" fill="none" stroke="#f23645" stroke-width="1.3"/><rect x="3" y="10" width="14" height="7" fill="none" stroke="#089981" stroke-width="1.3"/>',
     daterange: P('M3 4v12M17 4v12M3 10h14M14 7.5l3 2.5-3 2.5'), pricerange: P('M4 3h12M4 17h12M10 3v14M7.5 14l2.5 3 2.5-3'),
+    barpat: P('M4 5v10M3 7h2M3 12h2M9 3v9M8 5h2M8 10h2') + P('M14 8v9M13 10h2M13 15h2') + P('M11 18h7', ) , flipv: P('M3 10h14M10 2v5M8 5l2 2 2-2M10 18v-5M8 15l2-2 2 2'), fliph: P('M10 3v14M2 10h5M5 8l2 2-2 2M18 10h-5M15 8l-2 2 2 2'),
     measure: P('M2 14L14 2l4 4L6 18z') + P('M6 10l2 2M9 7l2 2M12 4l2 2'), zoom: '<circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.35"/>' + P('M12.5 12.5L18 18M6 8.5h5M8.5 6v5'),
     magnet: P('M5 3v7a5 5 0 0010 0V3h-3v7a2 2 0 01-4 0V3zM5 6h3M12 6h3'), keep: P('M13 3l4 4-9 9H4v-4zM11 5l4 4') + P('M3 18h7'), lock: '<rect x="4.5" y="9" width="11" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.35"/>' + P('M7 9V6.5a3 3 0 016 0V9'),
     unlock: '<rect x="4.5" y="9" width="11" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.35"/>' + P('M7 9V6.5a3 3 0 016-.5'),
@@ -45,11 +46,11 @@
     brush: ['Pensel', 'free'], rect: ['Rektangel', 2, 'ShiftKeyR'], ellipse: ['Ellipse', 2], path: ['Sti', 'multi'], tri: ['Trekant', 3],
     text: ['Tekst', 1], label: ['Prisetikett', 1], arrowup: ['Pil opp', 1], arrowdn: ['Pil ned', 1],
     xabcd: ['XABCD-mønster', 5], abcd: ['ABCD-mønster', 4], hs: ['Hode og skuldre', 7], ew: ['Elliott-impuls (12345)', 6], ewabc: ['Elliott-korreksjon (ABC)', 4],
-    long: ['Long-posisjon', 1], short: ['Short-posisjon', 1], daterange: ['Datoområde', 2], pricerange: ['Prisområde', 2], measure: ['Dato- og prisområde', 2], zoom: ['Zoom inn', 2]
+    long: ['Long-posisjon', 1], short: ['Short-posisjon', 1], daterange: ['Datoområde', 2], pricerange: ['Prisområde', 2], measure: ['Dato- og prisområde', 2], barpat: ['Barmønster', 2], zoom: ['Zoom inn', 2]
   };
   const GROUPS = [['cur', 'Krysshår', ['cross', 'arrowc']], null, ['lines', 'Trendlinjeverktøy', ['trend', 'arrow', 'ray', 'info', 'xline', 'hline', 'hray', 'vline', 'crossl', 'channel']],
     ['fibs', 'Fibonacci og pitchfork', ['fib', 'fibext', 'pitchfork', 'fibtime']], ['shapes', 'Former og pensel', ['brush', 'rect', 'ellipse', 'path', 'tri']], ['text', 'Tekst og merknader', ['text', 'label', 'arrowup', 'arrowdn']],
-    ['pat', 'Mønstre', ['xabcd', 'abcd', 'hs', 'ew', 'ewabc']], ['pred', 'Prognose og måling', ['long', 'short', 'daterange', 'pricerange', 'measure']], null, ['ruler', 'Linjal', ['measure']], ['zm', 'Zoom inn', ['zoom']]];
+    ['pat', 'Mønstre', ['xabcd', 'abcd', 'hs', 'ew', 'ewabc']], ['pred', 'Prognose og måling', ['long', 'short', 'barpat', 'daterange', 'pricerange', 'measure']], null, ['ruler', 'Linjal', ['measure']], ['zm', 'Zoom inn', ['zoom']]];
   const LAB = { xabcd: ['X', 'A', 'B', 'C', 'D'], abcd: ['A', 'B', 'C', 'D'], hs: ['', 'Venstre skulder', '', 'Hode', '', 'Høyre skulder', ''], ew: ['(0)', '(1)', '(2)', '(3)', '(4)', '(5)'], ewabc: ['(0)', '(A)', '(B)', '(C)'] };
   const keyHint = c => c ? (c.startsWith('Shift') ? ALT + '⇧' + c.slice(8) : ALT + c.slice(3)) : '';
   let store = {}; try { store = JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch (e) { store = {}; }
@@ -121,6 +122,7 @@
       if (t === 'label') { const s = fmtP(d.pts[0].p), bw = s.length * 6.4 + 16; mk('path', { d: `M${A.x} ${A.y}l8 -9.5h${bw}v19h-${bw}z`, fill: col }, g); txt(A.x + 8 + bw / 2, A.y + 4, s, { 'text-anchor': 'middle', fill: '#fff', class: 'dlab nos' }); hitR(A.x, A.y - 10, bw + 8, 20); handles(g, d, [A]); return; }
       if (t === 'arrowup' || t === 'arrowdn') { const s = t === 'arrowup' ? 1 : -1; mk('path', { d: `M${A.x} ${A.y}l-8 ${10 * s}h5v${10 * s}h6v${-10 * s}h5z`, fill: col }, g); txt(A.x, A.y + s * 34, fmtP(d.pts[0].p), { 'text-anchor': 'middle' }); hitR(A.x - 10, s > 0 ? A.y : A.y - 22, 20, 22); handles(g, d, [A]); return; }
       if (t === 'long' || t === 'short') { posit(g, d, P2, col, w); return; }
+      if (t === 'barpat' && d.src) { barpat(g, d, A, w); return; }
       if (Bp.x == null || Bp.y == null) return;
       // to punkter og mer
       if (t === 'trend' || t === 'arrow' || t === 'info') { line(A, Bp); hitL([A, Bp]);
@@ -140,6 +142,7 @@
       if (t === 'fibtime') { const ia = idxOfT(d.pts[0].t), u = idxOfT(d.pts[1].t) - ia; if (Math.abs(u) >= 0.5) for (const f of FT) { const x = xOfI(ia + u * f); if (x == null || x < 0 || x > w) continue; mk('line', { x1: x, x2: x, y1: 0, y2: h, stroke: col, 'stroke-width': 1, opacity: f < 2 ? 0.9 : 0.6 }, g); txt(x + 3, 12, String(f)); hitP(`M${x} 0L${x} ${h}`, 8); } line(A, Bp, { 'stroke-dasharray': '3 3', 'stroke-width': 1 }); }
       if (t === 'pitchfork') { if (!C || C.y == null) { line(A, Bp); } else { const M = { x: (Bp.x + C.x) / 2, y: (Bp.y + C.y) / 2 }, [, E] = extend(A, M, false), dx = E.x - A.x, dy = E.y - A.y;
           line(A, E); line(Bp, C, { 'stroke-width': 1 }); for (const Q of [Bp, C]) line(Q, { x: Q.x + dx, y: Q.y + dy }); mk('path', { d: `M${Bp.x} ${Bp.y}L${Bp.x + dx} ${Bp.y + dy}L${C.x + dx} ${C.y + dy}L${C.x} ${C.y}Z`, fill: col, 'fill-opacity': 0.06, stroke: 'none' }, g); hitL([A, E]); hitL([Bp, C]); } }
+      if (t === 'barpat') { const x1 = Math.min(A.x, Bp.x), rw = Math.abs(Bp.x - A.x); mk('rect', { x: x1, y: 0, width: rw, height: h, fill: '#2962ff', 'fill-opacity': 0.1, stroke: '#2962ff', 'stroke-opacity': 0.5 }, g); box(x1 + rw / 2, 8, `${nBars(d.pts[0], d.pts[1]) + 1} lys`, '#2962ff'); return; }
       if (t === 'rect' || t === 'ellipse' || t === 'measure' || t === 'daterange' || t === 'pricerange' || t === 'zoom') { const x1 = Math.min(A.x, Bp.x), y1 = Math.min(A.y, Bp.y), rw = Math.abs(Bp.x - A.x), rh = Math.abs(Bp.y - A.y), a = d.pts[0], b = d.pts[1], upv = b.p >= a.p;
         if (t === 'zoom') { mk('rect', { x: x1, y: 0, width: rw, height: h, fill: css('--blue'), 'fill-opacity': 0.14, stroke: css('--blue'), 'stroke-opacity': 0.5 }, g); return; }
         if (t === 'rect') { mk('rect', { x: x1, y: y1, width: rw, height: rh, fill: col, 'fill-opacity': 0.12, stroke: col, 'stroke-width': lw }, g); hitR(x1, y1, rw, rh); }
@@ -157,6 +160,23 @@
         pts.forEach((p, i) => { if (!lb[i]) return; const prev = pts[i - 1] || pts[i + 1], top = prev ? p.y <= prev.y : true; box(p.x, top ? p.y - 24 : p.y + 5, lb[i], col); });
         if ((t === 'abcd' || t === 'xabcd') && d.pts.length >= 3) { const q = d.pts, r = (i, j, k) => Math.abs((q[k].p - q[j].p) / (q[j].p - q[i].p)); for (let i = 0; i + 2 < q.length && i + 2 < pts.length; i++) { const m = { x: (pts[i].x + pts[i + 2].x) / 2, y: (pts[i].y + pts[i + 2].y) / 2 }; line(pts[i], pts[i + 2], { 'stroke-width': 1, 'stroke-dasharray': '3 3', opacity: 0.6 }); txt(m.x, m.y - 3, nf(r(i, i + 1, i + 2), 3), { 'text-anchor': 'middle' }); } } }
       if (d !== S.pend) handles(g, d, P2);
+    }
+    // barmønster: en kopi av lysene i et utvalg, festet i pts[0] (første lys sin åpning). Prisene lagres relativt (×), så kopien kan flyttes
+    // til et annet prisnivå. «Opp ned» speiler i prosent (+100 % blir −50 %), «speilvendt» snur tidsrekkefølgen. Lys eller linje (lukk).
+    function barSeq(d) { let a = d.src.map(r => r.slice()); if (d.mir) a = a.reverse().map(([o, h2, l, c]) => [c, h2, l, o]); if (d.flip) a = a.map(([o, h2, l, c]) => [1 / o, 1 / l, 1 / h2, 1 / c]); const k = 1 / a[0][0]; return a.map(r => r.map(v => v * k)); }
+    function barpat(g, d, A, w) {
+      const seq = barSeq(d), p0 = d.pts[0].p, t0 = d.pts[0].t, st = d.st || step(), pc2 = d.col || '#2962ff', X = i => xOfT(t0 + i * st), bw = Math.max(1, Math.abs((X(1) || 0) - (X(0) || 0)) * 0.7);
+      let x1 = Infinity, x2 = -Infinity, y1 = Infinity, y2 = -Infinity; const cl = [];
+      seq.forEach(([o, h2, l, c], i) => { const x = X(i), yo = yOfP(o * p0), yh = yOfP(h2 * p0), yl = yOfP(l * p0), yc = yOfP(c * p0); if ([x, yo, yh, yl, yc].some(v => v == null)) return;
+        x1 = Math.min(x1, x - bw / 2); x2 = Math.max(x2, x + bw / 2); y1 = Math.min(y1, yh); y2 = Math.max(y2, yl); cl.push({ x, y: yc });
+        if (d.mode === 'line') return; mk('line', { x1: x, x2: x, y1: yh, y2: yl, stroke: pc2, 'stroke-width': 1 }, g); // opp = hult lys, ned = fylt (én farge, så kopien skiller seg fra de ekte lysene)
+        mk('rect', { x: x - bw / 2, y: Math.min(yo, yc), width: bw, height: Math.max(1, Math.abs(yc - yo)), fill: c >= o ? css('--bg') || '#131722' : pc2, stroke: pc2, 'stroke-width': 1 }, g); });
+      if (!cl.length) return;
+      if (d.mode === 'line') mk('path', { d: cl.map((p, i) => (i ? 'L' : 'M') + p.x + ' ' + p.y).join(''), fill: 'none', stroke: pc2, 'stroke-width': d.w || 2 }, g);
+      mk('rect', { x: x1 - 3, y: y1 - 3, width: x2 - x1 + 6, height: y2 - y1 + 6, fill: 'none', stroke: css('--axis'), 'stroke-dasharray': '3 3', 'stroke-width': 1, opacity: S.sel === d.id ? 0.9 : 0.35 }, g);
+      const tag = [`${d.src.length} lys`, d.from ? 'fra ' + fmtT(d.from) : '', d.flip ? 'opp ned' : '', d.mir ? 'speilvendt' : ''].filter(Boolean).join(' · ');
+      const tt = mk('text', { x: x1, y: y1 - 8, fill: css('--muted') || '#888', class: 'dlab' }, g); tt.textContent = tag;
+      if (d !== S.pend) { const hp = mk('path', { d: `M${x1} ${y1}H${x2}V${y2}H${x1}Z`, fill: 'transparent', class: 'dhit' }, g); hp.addEventListener('pointerdown', ev => startDrag(ev, d, 'all')); handles(g, d, [A]); }
     }
     // long/short: pts = [inngang, mål (tid = høyre kant), stopp]
     function posit(g, d, P2, col, w) {
@@ -180,6 +200,9 @@
       const cols = SW.map(c => { const x = b(`<i style="background:${c}"></i>`, 'Farge', () => { snap0(); d.col = c; changed(); render(); }, (d.col || defCol(d.type)) === c); x.classList.add('sw'); return x; });
       const ws = [1, 2, 3].map(v => b(`<svg viewBox="0 0 20 20" width="16" height="16"><path d="M3 10h14" stroke="currentColor" stroke-width="${v}"/></svg>`, `Tykkelse ${v}`, () => { snap0(); d.w = v; changed(); render(); }, (d.w || 2) === v));
       if (d.type === 'text') ws.push(b('<b style="font-size:12px">Aa</b>', 'Endre tekst', () => editText(d)));
+      if (d.type === 'barpat') { const tg = (k, v) => () => { snap0(); d[k] = v; changed(); render(); };
+        ws.push(Object.assign(document.createElement('span'), { className: 'tsep' }), b(`<svg viewBox="0 0 20 20" width="16" height="16">${ICON.flipv}</svg>`, 'Snu opp ned', tg('flip', !d.flip), !!d.flip), b(`<svg viewBox="0 0 20 20" width="16" height="16">${ICON.fliph}</svg>`, 'Speilvend (snu tidsrekkefølgen)', tg('mir', !d.mir), !!d.mir),
+          b('<b style="font-size:11px">' + (d.mode === 'line' ? 'Linje' : 'Lys') + '</b>', d.mode === 'line' ? 'Vis som lys' : 'Vis som linje (lukkekurs)', tg('mode', d.mode === 'line' ? null : 'line'))); }
       sbar.replaceChildren(lab, ...cols, Object.assign(document.createElement('span'), { className: 'tsep' }), ...ws, Object.assign(document.createElement('span'), { className: 'tsep' }),
         b(`<svg viewBox="0 0 20 20" width="16" height="16">${ICON.eyeoff}</svg>`, 'Skjul tegningen', () => { d.hid = true; S.sel = null; changed(); render(); }),
         b(`<svg viewBox="0 0 20 20" width="16" height="16">${ICON.trash}</svg>`, 'Slett (Delete)', () => remove(d.id)));
@@ -220,7 +243,10 @@
     layer.addEventListener('pointerleave', () => snapDot(null));
     function finish(d) {
       if (d.type === 'zoom') { S.pend = null; const ia = idxOfT(d.pts[0].t), ib = idxOfT(d.pts[1].t); if (ia != null && ib != null && Math.abs(ib - ia) >= 2) { ch.timeScale().setVisibleLogicalRange({ from: Math.min(ia, ib), to: Math.max(ia, ib) }); try { ch.priceScale('right').applyOptions({ autoScale: true }); } catch (x) { /* ok */ } } setTool('cross'); render(); return; }
-      snap0(); const nd = { id: Math.random().toString(36).slice(2, 9), type: d.type, pts: d.pts.map(p => ({ t: p.t, p: p.p })) }; if (d.text) nd.text = d.text; list().push(nd); S.pend = null; S.sel = nd.id; changed(); if (!ui.keep) setTool('cross'); render(); }
+      if (d.type === 'barpat' && !d.src) { const b = B(), ia = Math.max(0, Math.round(Math.min(idxOfT(d.pts[0].t), idxOfT(d.pts[1].t)))), ib = Math.min(b.length - 1, Math.round(Math.max(idxOfT(d.pts[0].t), idxOfT(d.pts[1].t)))); S.pend = null;
+        if (!(ib - ia >= 1)) { render(); return; } const sel = b.slice(ia, ib + 1), base = sel[0].o, r5 = v => Math.round(v / base * 1e6) / 1e6;
+        d = { type: 'barpat', src: sel.map(x => [r5(x.o), r5(x.h), r5(x.l), r5(x.c)]), st: step(), from: sel[0].t, pts: [{ t: tOfIdx(ib + 1), p: sel[sel.length - 1].c }] }; }
+      snap0(); const nd = { id: Math.random().toString(36).slice(2, 9), type: d.type, pts: d.pts.map(p => ({ t: p.t, p: p.p })) }; if (d.text) nd.text = d.text; if (d.src) Object.assign(nd, { src: d.src, st: d.st, from: d.from }); list().push(nd); S.pend = null; S.sel = nd.id; changed(); if (!ui.keep) setTool('cross'); render(); }
     // tekst: et lite felt der man klikket
     function editText(d, x, y) { const old = host.querySelector('.dinput'); if (old) old.remove(); const P0 = xy(d.pts[0]), inp = document.createElement('input'); inp.className = 'dinput'; inp.value = d.text || ''; inp.placeholder = 'Skriv tekst …';
       inp.style.left = (x != null ? x : P0.x) + 'px'; inp.style.top = ((y != null ? y : P0.y) - 22) + 'px'; host.append(inp); setTimeout(() => inp.focus(), 0); let done = false;
