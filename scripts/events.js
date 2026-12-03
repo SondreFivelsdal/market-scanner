@@ -118,9 +118,18 @@ const CRISES = [
 const REG = [['2017-09-04', 'Kina forbyr ICO-er'], ['2020-12-22', 'SEC saksøker Ripple (XRP)'], ['2023-06-05', 'SEC saksøker Binance'], ['2023-06-06', 'SEC saksøker Coinbase'], ['2023-07-13', 'Domstol: XRP-salg på børs er ikke verdipapirsalg'], ['2024-01-10', 'SEC godkjenner spot-Bitcoin-ETF-er'], ['2025-03-06', 'USA oppretter strategisk Bitcoin-reserve']];
 const QE = [['2008-11-25', 'QE1 kunngjøres'], ['2010-11-03', 'QE2 kunngjøres'], ['2012-09-13', 'QE3 kunngjøres'], ['2020-03-15', 'Nullrente og ny QE (covid)']];
 const QT = [['2017-10-01', 'QT1: Fed begynner å krympe balansen'], ['2022-06-01', 'QT2: Fed begynner å krympe balansen']];
+// Planlagte FOMC-møter (dagen beslutningen kunngjøres), fra federalreserve.gov/monetarypolicy/fomccalendars.htm og fomchistoricalÅÅÅÅ.htm.
+// Ekstramøter (f.eks. mars 2020) er ikke med. Oppdateres når Fed publiserer neste års kalender.
+const FOMC = {
+  2012: '01-25 03-13 04-25 06-20 08-01 09-13 10-24 12-12', 2013: '01-30 03-20 05-01 06-19 07-31 09-18 10-30 12-18', 2014: '01-29 03-19 04-30 06-18 07-30 09-17 10-29 12-17',
+  2015: '01-28 03-18 04-29 06-17 07-29 09-17 10-28 12-16', 2016: '01-27 03-16 04-27 06-15 07-27 09-21 11-02 12-14', 2017: '02-01 03-15 05-03 06-14 07-26 09-20 11-01 12-13',
+  2018: '01-31 03-21 05-02 06-13 08-01 09-26 11-08 12-19', 2019: '01-30 03-20 05-01 06-19 07-31 09-18 10-30 12-11', 2020: '01-29 04-29 06-10 07-29 09-16 11-05 12-16',
+  2021: '01-27 03-17 04-28 06-16 07-28 09-22 11-03 12-15', 2022: '01-26 03-16 05-04 06-15 07-27 09-21 11-02 12-14', 2023: '02-01 03-22 05-03 06-14 07-26 09-20 11-01 12-13',
+  2024: '01-31 03-20 05-01 06-12 07-31 09-18 11-07 12-18', 2025: '01-29 03-19 05-07 06-18 07-30 09-17 10-29 12-10', 2026: '01-28 03-18 04-29 06-17 07-29 09-16 10-28 12-09' };
+const FOMC_D = Object.entries(FOMC).flatMap(([y, s]) => s.split(' ').map(md => `${y}-${md}`));
 const CPI = [['2022-07-13', 'KPI i USA på 9,1 % (toppen) offentliggjøres']];
 // viktighet 1–3 (brukes til sortering og markører); alt som ikke står her er 2, kalender og måneder er 1
-const IMP = { halving: 3, fed_first_hike: 3, fed_first_cut: 3, fed_last_hike: 3, btc_top: 3, btc_bottom: 3, crisis_fin: 3, crisis_crypto: 3, crypto_etf: 3, rp_under: 3, rp_over: 3, spx_bear: 3, midterm_day: 3, election_day: 3, fed_qe: 3, fed_qt: 3, crisis_war: 3, w200_under: 3, ath: 3 };
+const IMP = { halving: 3, fed_first_hike: 3, fed_first_cut: 3, fed_last_hike: 3, btc_top: 3, btc_bottom: 3, crisis_fin: 3, crisis_crypto: 3, crypto_etf: 3, rp_under: 3, rp_over: 3, spx_bear: 3, midterm_day: 3, fomc: 1, fomc_hold: 1, election_day: 3, fed_qe: 3, fed_qt: 3, crisis_war: 3, w200_under: 3, ath: 3 };
 // Store børsnoteringer (første handelsdag)
 const IPOS = [['2004-08-19', 'Google'], ['2012-05-18', 'Facebook'], ['2014-09-19', 'Alibaba'], ['2019-05-10', 'Uber'], ['2020-12-09', 'Airbnb'], ['2021-04-14', 'Coinbase'], ['2023-09-14', 'Arm'], ['2026-06-12', 'SpaceX']];
 // Fed: styringsrente (målrente til 2008, øvre grense etter). Én verdi per beslutning.
@@ -170,6 +179,12 @@ function compute({ assets, macro, cm = null, now = Date.now() }) {
     add({ id: 'fed_first_cut', cat: 'fed', name: 'Første rentekutt i en syklus', syn: ['rate cut', 'rentekutt', 'pivot', 'fed cut', 'første kutt'], desc: 'Fed kutter styringsrenta etter minst ett år uten kutt (eller rett etter hevinger).', dates: F.firstCut });
     add({ id: 'fed_last_hike', cat: 'fed', name: 'Siste renteheving (pause)', syn: ['pause', 'peak rates', 'siste heving', 'topp i renta'], desc: 'Den siste hevingen før minst 9 måneder uten nye hevinger (pause eller kutt). NB: dette vet man først i etterkant.', hindsight: true, dates: F.lastHike });
     add({ id: 'fed_sep_midterm', cat: 'fed', name: 'Renteheving i september i midtvalgsår', syn: ['september hike', 'midterm', 'midtvalg', 'renteheving september'], desc: 'Fed hever renta i september i et midtvalgsår (2018, 2022, 2026 …). Historisk har kryptomarkedet holdt seg en stund og så falt inn mot syklusbunnen.', dates: ch.filter(c => c.dv > 0 && new Date(c.d * DAY).getUTCMonth() === 8 && new Date(c.d * DAY).getUTCFullYear() % 4 === 2).map(c => c.d) });
+    add({ id: 'fed_dec_midterm', cat: 'fed', name: 'Renteheving i desember i midtvalgsår', syn: ['december hike', 'desember', 'midterm', 'midtvalg', 'renteheving desember'], desc: 'Fed hever renta i desember i et midtvalgsår (2018, 2022 …). Kom begge gangene nær bunnen i Bitcoin og aksjer.', dates: ch.filter(c => c.dv > 0 && new Date(c.d * DAY).getUTCMonth() === 11 && new Date(c.d * DAY).getUTCFullYear() % 4 === 2).map(c => c.d) });
+    { const md = FOMC_D.map(D), near = d => ch.find(c => Math.abs(c.d - d) <= 1);
+      add({ id: 'fomc', cat: 'fed', name: 'FOMC-møte (rentebeslutning)', syn: ['fomc', 'fed meeting', 'rentemøte', 'powell', 'rentebeslutning'], desc: 'Dagen Fed kunngjør rentebeslutningen etter et planlagt FOMC-møte (8 i året). Fra Feds møtekalender, fra 2012.', dates: md });
+      add({ id: 'fomc_hold', cat: 'fed', name: 'FOMC-møte: renta uendret', syn: ['fomc', 'hold', 'pause', 'uendret', 'fed meeting'], desc: 'Planlagt FOMC-møte der Fed holdt renta uendret.', dates: md.filter(d => !near(d)) });
+      add({ id: 'fomc_hike', cat: 'fed', name: 'FOMC-møte: renteheving', syn: ['fomc', 'rate hike', 'renteheving', 'fed hike'], desc: 'Planlagt FOMC-møte der Fed hevet renta.', dates: md.filter(d => near(d) && near(d).dv > 0) });
+      add({ id: 'fomc_cut', cat: 'fed', name: 'FOMC-møte: rentekutt', syn: ['fomc', 'rate cut', 'rentekutt', 'fed cut'], desc: 'Planlagt FOMC-møte der Fed kuttet renta.', dates: md.filter(d => near(d) && near(d).dv < 0) }); }
     add({ id: 'fed_big_hike', cat: 'fed', name: 'Stor renteheving (0,5 pp eller mer)', syn: ['50 bp', '75 bp', 'jumbo', 'stor heving'], desc: 'Fed hever med minst et halvt prosentpoeng på én gang.', dates: F.bigHike });
     add({ id: 'fed_big_cut', cat: 'fed', name: 'Stort rentekutt (0,5 pp eller mer)', syn: ['emergency cut', 'krisekutt', '50 bp'], desc: 'Fed kutter med minst et halvt prosentpoeng på én gang – ofte i kriser.', dates: F.bigCut });
     var fedNow = { level: L.v, last: iso(L.d), lastDv: L.dv }; }
