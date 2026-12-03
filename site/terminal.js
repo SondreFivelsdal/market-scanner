@@ -10,7 +10,7 @@
   const RNG = { '1D': [864e5, '15m'], '5D': [5 * 864e5, '1h'], '1M': [30 * 864e5, '4h'], '3M': [91 * 864e5, '1d'], '1Å': [365 * 864e5, '1d'], '5Å': [1826 * 864e5, '1w'], Alt: [Infinity, '1w'] };
   const OLDPER = { '1D': '1D', '1U': '5D', '1M': '1M', '3M': '3M', '1Å': '1Å', '5Å': '5Å' };
   const POLL = { '15m': 15e3, '1h': 3e4, '4h': 6e4, '1d': 6e4, '1w': 3e5, '1M': 3e5 };
-  const IND_ALL = { e200: ['200-dagerslinja (hovedtrend)', true], lv: ['Støtte og motstand', true], tl: ['Trendlinjer', true], vol: ['Volum', true], w200: ['200-ukerslinja', true], w200z: ['200W-soner (Fire sale → Very expensive)', true], halv: ['Bitcoin-halvering ±540 d', true], w50: ['50-ukerslinja', true], s300: ['300-dagerslinja', false], e50: ['50-dagerslinja', false], e20: ['20-dagerslinja', false], vwap: ['VWAP (dagssnitt)', false], bb: ['Bollinger-bånd', false], mk: ['Regelskifter (piler)', false] };
+  const IND_ALL = { e200: ['200-dagerslinja (hovedtrend)', true], lv: ['Støtte og motstand', true], tl: ['Trendlinjer', true], vol: ['Volum', true], w200: ['200-ukerslinja', true], w200z: ['200W-soner (Fire sale → Very expensive)', true], halv: ['Bitcoin-halvering ±540 d', true], w50: ['50-ukerslinja', true], rp: ['Realisert pris (on-chain, BTC)', false], s300: ['300-dagerslinja', false], e50: ['50-dagerslinja', false], e20: ['20-dagerslinja', false], vwap: ['VWAP (dagssnitt)', false], bb: ['Bollinger-bånd', false], mk: ['Regelskifter (piler)', false] };
   const T = { uind: [], ctype: 'candles', rtab: 'list', sym: null, tf: '1d', rng: '3M', log: false, pctm: false, view: { from: Date.now() - RNG['3M'][0] }, sub: 'none', ind: Object.fromEntries(Object.entries(IND_ALL).map(([k, v]) => [k, v[1]])), kl: {}, glob: null, fng: null, built: false, chart: null, timer: null, dayAt: 0 };
   try { const s = JSON.parse(localStorage.getItem('ms-term2') || '{}'); if (s.ind && s.ind.tl == null) s.ind.tl = true; if (s.per && OLDPER[s.per] && !s.rng) { T.rng = OLDPER[s.per]; T.tf = RNG[T.rng][1]; }
     if (s.tf && MS[s.tf]) T.tf = s.tf; if (s.rng === null || RNG[s.rng]) T.rng = s.rng; if (s.log != null) T.log = !!s.log; if (s.pctm != null) T.pctm = !!s.pctm; if (s.sub) T.sub = s.sub; if (s.ind) Object.assign(T.ind, s.ind); if (Array.isArray(s.uind)) T.uind = s.uind; if (s.ctype) T.ctype = s.ctype; if (s.rtab !== undefined) T.rtab = s.rtab;
@@ -65,6 +65,7 @@
   // 50-ukerslinja regnet fra dagslukk: snittet av de siste 50 fullførte ukelukkene (uke = mandag–søndag UTC). Verdien for en dag
   // er linja fra siste uke som var ferdig da dagen startet – samme som en ukegraf viser.
   // 200-ukerslinja: snittet av de siste 200 fullførte ukelukkene (ukegraf fra Binance). Verdien for en dag er linja fra siste ferdige uke.
+  const rpRows = () => { const d = dash.data('cycle'); return d && d.status === 'ok' && d.data.w ? (d.data.w.__rp || (d.data.w.__rp = d.data.w.filter(r => r[4]))) : null; };
   function w200of(sym) { const c = T.kl[key(sym, '1w')]; if (!c || !c.B) return null; const B = c.B, e = closedEnd(B); if (e < 199) return null;
     const S = RG.sma(B.slice(0, e + 1).map(b => b.c), 200), byW = new Map(B.slice(0, e + 1).map((b, k) => [b.t, S[k]])), wk = t => t - ((new Date(t).getUTCDay() + 6) % 7) * 864e5;
     return { now: S[e], at: t => { const v = byW.get(wk(t) - 7 * 864e5); return v == null ? null : v; } }; }
@@ -179,7 +180,7 @@
     const up = css('--up'), dn = css('--down'), ln = (color, w = 2, style = 0) => ch.addLineSeries({ color, lineWidth: w, lineStyle: style, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false });
     const S = { candle: ch.addCandlestickSeries({ upColor: up, downColor: dn, wickUpColor: up, wickDownColor: dn, borderVisible: false }),
       vol: ch.addHistogramSeries({ priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false }),
-      e200: ln(css('--orange'), 3), e50: ln(css('--blue'), 2), e20: ln(css('--purple'), 1), vwap: ln(css('--axis'), 1, 2), bbU: ln(css('--axis'), 1), bbL: ln(css('--axis'), 1),
+      e200: ln(css('--orange'), 3), rp: ln('#00bcd4', 2), e50: ln(css('--blue'), 2), e20: ln(css('--purple'), 1), vwap: ln(css('--axis'), 1, 2), bbU: ln(css('--axis'), 1), bbL: ln(css('--axis'), 1),
       tlUp: ln(up, 2), tlDn: ln(dn, 2), w200: ch.addLineSeries({ color: '#d6336c', lineWidth: 3, lineType: 1, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false }), w50: ch.addLineSeries({ color: css('--fg'), lineWidth: 2, lineStyle: 2, lineType: 1, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false }), s300: ln(css('--orange'), 2, 1),
       o1: sc.addLineSeries({ color: css('--blue'), lineWidth: 1, priceLineVisible: false }), o2: sc.addLineSeries({ color: css('--purple'), lineWidth: 1, priceLineVisible: false, lastValueVisible: false }), oh: sc.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false }) };
     ch.priceScale('vol').applyOptions({ scaleMargins: { top: 0.85, bottom: 0 } });
@@ -203,7 +204,7 @@
     if (v.from != null && B[0].t > v.from && !c.done && (v.tries = (v.tries || 0) + 1) <= 6) { loadOlder(T.sym, T.tf).then(k => { if (k) paint(); applyView(); }); return; }
     let from = v.from != null ? B.findIndex(b => b.t >= v.from) : n - v.bars; if (from < 0) from = n - 30; C.ch.timeScale().setVisibleLogicalRange({ from: Math.max(0, from) - 0.5, to: n + 3 }); }
   // forklaringen oppå grafen (som i TradingView): symbol, tidsramme og OHLC for lyset under pekeren, og verdien til hver indikator
-  const LEG = [['e200', '200-dagerslinja', '--orange'], ['s300', '300-dagerslinja', '--orange'], ['e50', '50-dagerslinja', '--blue'], ['e20', '20-dagerslinja', '--purple'], ['w200', '200-ukerslinja', '#d6336c'], ['w50', '50-ukerslinja', '--fg'], ['vwap', 'VWAP', '--axis'], ['bb', 'Bollinger', '--axis']];
+  const LEG = [['e200', '200-dagerslinja', '--orange'], ['s300', '300-dagerslinja', '--orange'], ['e50', '50-dagerslinja', '--blue'], ['e20', '20-dagerslinja', '--purple'], ['w200', '200-ukerslinja', '#d6336c'], ['w50', '50-ukerslinja', '--fg'], ['rp', 'Realisert pris', '#00bcd4'], ['vwap', 'VWAP', '--axis'], ['bb', 'Bollinger', '--axis']];
   function hover(b, last, time) { const box = document.getElementById('tm-hover'), C = T.chart; if (!box || !b || !C) return; const tf = T.tf, n = names()[T.sym] || T.sym;
     const fut = time != null && !C.byT.has(time), when = fmtTime(time != null ? time : ts(b.t));
     const r1 = el('div', 'r'), c = b.c >= b.o ? 'up' : 'down', v = (k, x) => { const s2 = el('span'); s2.append(el('span', 'muted', k), el('b', fut ? 'muted' : c, fut ? '–' : price(x).replace(' $', ''))); return s2; };
@@ -244,6 +245,9 @@
       // grunnlag for 200W-sonene (tegnes i placeZones): én verdi per lys der 200W er kjent
       const WS = tf === '1w' ? RG.sma(cl, 200) : W2 ? B.map(b => W2.at(b.t)) : null; C.w2 = WS ? B.map((b, i) => WS[i] == null ? null : { t: b.t, w: WS[i] }).filter(Boolean) : []; C.w2now = W2 && W2.now; C.tfMs = MS[tf]; }
     if (T.ind.w50 && isD) C.S.w50.setData(line(B, w50daily(B))); else if (T.ind.w50 && tf === '1w') C.S.w50.setData(line(B, RG.sma(cl, 50))); else { C.S.w50.setData([]); if (T.ind.w50 && tr && tr.w50) pl(tr.w50, css('--fg'), '50-ukerslinja', 2, 1); }
+    // realisert pris (Coin Metrics via cycle.json, én verdi per dag): verdien for siste dag i hvert lys, bare for BTC
+    { const R = T.ind.rp && T.sym === 'BTC' ? rpRows() : null; if (!R) C.S.rp.setData([]);
+      else { let j = 0; const out = B.map((b, i) => { const end = Math.floor(Math.min(i + 1 < B.length ? B[i + 1].t - 1 : Date.now(), Date.now()) / 864e5); while (j + 1 < R.length && R[j + 1][0] <= end) j++; return R[j][0] <= end && R[j][0] >= Math.floor(b.t / 864e5) - 8 ? { time: ts(b.t), value: R[j][4] } : { time: ts(b.t) }; }); C.S.rp.setData(out); } }
     if (T.ind.s300 && isD) C.S.s300.setData(line(B, RG.sma(cl, 300)));
     else if (T.ind.s300 && big && D && D.B) C.S.s300.setData(line(B, fromDaily(D.B, RG.sma(D.B.map(b => b.c), 300))));
     else { C.S.s300.setData([]); if (T.ind.s300 && tr && tr.s300) pl(tr.s300, css('--orange'), '300-dagerslinja', 1, 1); }
@@ -271,7 +275,7 @@
     else if (T.sub === 'atr') { const A = RG.atr(B); C.S.o1.setData(line(B, A.map((v, i) => v == null ? null : v / B[i].c * 100))); C.S.o2.setData([]); C.S.oh.setData(B.map(b => ({ time: ts(b.t) }))); }
     else { C.S.o1.setData([]); C.S.o2.setData([]); C.S.oh.setData([]); }
     C.S.candle.setMarkers(T.ind.mk ? markers(B) : []);
-    C.val = {}; for (const kk of ['e200', 's300', 'e50', 'e20', 'w200', 'w50', 'vwap', 'bbU', 'bbL']) { try { C.val[kk] = new Map(C.S[kk].data().filter(d => d.value != null).map(d => [d.time, d.value])); } catch (x) { /* ingen data */ } }
+    C.val = {}; for (const kk of ['e200', 'rp', 's300', 'e50', 'e20', 'w200', 'w50', 'vwap', 'bbU', 'bbL']) { try { C.val[kk] = new Map(C.S[kk].data().filter(d => d.value != null).map(d => [d.time, d.value])); } catch (x) { /* ingen data */ } }
     const first = C.k !== k; C.k = k; C.B = B; userInd(B); if (first) applyView(); hover(B[B.length - 1], true); if (C.D) C.D.render(); rpanel();
   }
   function placeZones() { const C = T.chart; if (!C || !C.layer) return; const w = C.ch.timeScale().width();
@@ -493,7 +497,7 @@
     const key = e => { if (e.key === 'Escape') { e.preventDefault(); close(); } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, Math.min(rows.length - 1, sel + (e.key === 'ArrowDown' ? 1 : -1))); rows.forEach((r, j) => r.classList.toggle('on', j === sel)); if (rows[sel]) rows[sel].scrollIntoView({ block: 'nearest' }); } else if (e.key === 'Enter' && rows[sel]) { e.preventDefault(); rows[sel].click(); } };
     document.addEventListener('keydown', key, true); q.addEventListener('input', () => { sel = 0; draw(); }); draw(); setTimeout(() => q.focus(), 0); }
   // innebygde linjer fra Market Scanner sortert inn i de vanlige kategoriene; varianter som finnes i biblioteket vises bare når de er på
-  const BCAT = { e200: 'Trend', s300: 'Trend', e50: 'Trend', e20: 'Trend', w200: 'Trend', w50: 'Trend', tl: 'Trend', lv: 'Trend', mk: 'Trend', vol: 'Volum', vwap: 'Volum', bb: 'Volatilitet', w200z: 'Krypto', halv: 'Krypto' }, BDUP = { bb: 1, vwap: 1, e50: 1, e20: 1 };
+  const BCAT = { e200: 'Trend', s300: 'Trend', e50: 'Trend', e20: 'Trend', w200: 'Trend', w50: 'Trend', tl: 'Trend', lv: 'Trend', mk: 'Trend', vol: 'Volum', vwap: 'Volum', bb: 'Volatilitet', w200z: 'Krypto', halv: 'Krypto', rp: 'Krypto' }, BDUP = { bb: 1, vwap: 1, e50: 1, e20: 1 };
   function openInd() { const cats = ['Alle', ...IND.CATS];
     dialog({ title: 'Indikatorer', cats, pick: it => { if (it.b) { T.ind[it.id] = !T.ind[it.id]; save(); paint(); rpanel(); } else addInd(it.id); },
       items: () => [...Object.entries(IND_BUILTIN()).filter(([k]) => !BDUP[k] || T.ind[k]).map(([k, l]) => ({ id: k, b: 1, name: l, sub: `${BCAT[k] || 'Trend'} · Market Scanner`, cat: BCAT[k] || 'Trend', keys: 'market scanner innebygd', on: !!T.ind[k] })),
@@ -551,6 +555,7 @@
     if (!T.built) { T.built = true; T.chart = makeChart(); rtabs(); if (!T.chart) document.getElementById('tm-status').textContent = 'Grafbiblioteket kunne ikke lastes.'; controls();
       loadGlobal(); setInterval(() => { if (!document.hidden) loadGlobal(); }, 5 * 6e4); loadDays(true); drawDetail(true); }
     drawBar(); drawCoins(); drawExplain(); drawLevels();
+    if (T.ind.rp && T.sym === 'BTC') { const R = rpRows(), n = R ? R.length : 0; if (n !== T.rpN) { T.rpN = n; paint(); } }
     const L2 = live(T.sym), ph = document.getElementById('tm-price'); if (L2 && L2.p) ph.replaceChildren(el('b', null, price(L2.p) + ' '), el('span', cls(L2.chg), pct(L2.chg / 100) + ' siste døgn'));
   }
   window.TERM = { render, _T: T, trend };
