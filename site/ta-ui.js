@@ -29,7 +29,7 @@
     C.D = window.DRAW ? DRAW.create({ ch, series: candle, host, bars: () => S.B, step: () => TFS[S.tf][2], key: () => S.sym, onScale: () => overlay() }) : null;
     return C;
   }
-  const ts = t => Math.floor(t / 1000) - new Date(t).getTimezoneOffset() * 60;
+  const TZ0 = -new Date().getTimezoneOffset() * 60, ts = t => Math.floor(t / 1000) + TZ0; // fast forskyvning: unngår like klokkeslett ved sommertidsskiftet
   function paint() {
     const C = S.C, B = S.B, A = S.A; if (!C || !B) return; const p = B[B.length - 1].c, pr = p >= 1000 ? 0 : p >= 100 ? 1 : p >= 1 ? 3 : 5;
     C.candle.applyOptions({ priceFormat: { type: 'price', precision: pr, minMove: Math.pow(10, -pr) } });
