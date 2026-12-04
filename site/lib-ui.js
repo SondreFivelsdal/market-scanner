@@ -9,7 +9,8 @@
   const S = { c: null, q: '', fav: new Set(), p: {}, lin: {}, fng: null, fngErr: false, thumbs: {}, tkey: '', chs: [], built: false };
   try { S.fav = new Set(JSON.parse(localStorage.getItem('ms-libfav') || '[]')); } catch (e) { /* ingen lagring */ }
   const saveFav = () => { try { localStorage.setItem('ms-libfav', JSON.stringify([...S.fav])); } catch (e) { /* ignorer */ } };
-  const C = () => LIBC.C, nf = (v, d) => LIBC.nf(v, d), pct = (v, d) => LIBC.pct(v, d);
+  const C = () => LIBC.C.filter(c => !c.avail || c.avail()), // grafer med avail() vises bare når dataene finnes
+    nf = (v, d) => LIBC.nf(v, d), pct = (v, d) => LIBC.pct(v, d);
   // ---------------------------------------------------------------- data
   function data() { const ev = dash.data('events'), cy = dash.data('cycle');
     if (!S.fng && !S.fngErr && !S.fngP) S.fngP = fetch('https://api.alternative.me/fng/?limit=0').then(r => r.json()).then(j => { S.fng = (j.data || []).map(x => ({ d: Math.floor(+x.timestamp / 86400), v: +x.value })).reverse(); render(); }).catch(() => { S.fngErr = true; render(); });
