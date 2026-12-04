@@ -161,16 +161,20 @@
     let i = 0; const L = list(), run = () => { if (i >= L.length) return null; const s = L[i++]; return loadK(s, '1d', true).then(() => { drawCoins(); if (s === T.sym) { drawExplain(); drawLevels(); paint(); } }).then(run); }; run(); run(); }
 
   // ---------------------------------------------------------------- graf
-  const tz = t => -new Date(t).getTimezoneOffset() * 60, ts = t => Math.floor(t / 1000) + tz(t);
+  // Grafbiblioteket kjenner bare UTC. Vi forskyver alle tider med dagens tidssoneforskjell (én fast verdi), så aksen viser norsk tid.
+  // En forskyvning per tidspunkt ga to like klokkeslett da sommertiden sluttet (25. okt.), og 1t-grafen sluttet å tegne. Etiketter regnes tilbake til ekte lokal tid i fmtTime.
+  const TZ0 = -new Date().getTimezoneOffset() * 60, ts = t => Math.floor(t / 1000) + TZ0, loc = t => new Date((t - TZ0) * 1000);
   const prec = p => p >= 1000 ? 0 : p >= 100 ? 1 : p >= 1 ? 3 : p >= 0.01 ? 5 : 7;
   // dato på tidsaksen og i krysshåret, som i TradingView: «man 30 nov '26», med klokkeslett bare på timesgraf
   const WD = ['søn', 'man', 'tir', 'ons', 'tor', 'fre', 'lør'], MO = ['jan', 'feb', 'mar', 'apr', 'mai', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'des'];
-  function fmtTime(t) { const d = new Date(t * 1000), p2 = x => String(x).padStart(2, '0'), y = `'${String(d.getUTCFullYear()).slice(2)}`;
-    if (T.tf === '1M') return `${MO[d.getUTCMonth()]} ${y}`; const s = `${WD[d.getUTCDay()]} ${d.getUTCDate()} ${MO[d.getUTCMonth()]} ${y}`; return MS[T.tf] < MS['1d'] ? `${s}  ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}` : s; }
+  function fmtTime(t) { const d = loc(t), p2 = x => String(x).padStart(2, '0'), y = `'${String(d.getFullYear()).slice(2)}`;
+    if (T.tf === '1M') return `${MO[d.getMonth()]} ${y}`; const s = `${WD[d.getDay()]} ${d.getDate()} ${MO[d.getMonth()]} ${y}`; return MS[T.tf] < MS['1d'] ? `${s}  ${p2(d.getHours())}:${p2(d.getMinutes())}` : s; }
+  // tidsaksen: år / måned / dato / klokkeslett i ekte lokal tid (også over sommertidsskiftet)
+  function tickFmt(t, k) { const d = loc(t), p2 = x => String(x).padStart(2, '0'); return k === 0 ? String(d.getFullYear()) : k === 1 ? MO[d.getMonth()] : k === 2 ? String(d.getDate()) : `${p2(d.getHours())}:${p2(d.getMinutes())}`; }
   const chartOpt = () => ({ autoSize: true, localization: { locale: 'nb-NO', dateFormat: 'dd.MM.yy', timeFormatter: fmtTime },
       layout: { background: { type: 'solid', color: css('--panel') }, textColor: css('--muted'), fontFamily: getComputedStyle(document.body).fontFamily, fontSize: 12, attributionLogo: false },
       grid: { vertLines: { color: css('--grid') }, horzLines: { color: css('--grid') } }, rightPriceScale: { borderColor: css('--line'), minimumWidth: 74 },
-      timeScale: { borderColor: css('--line'), timeVisible: false, secondsVisible: false, rightOffset: 10 }, crosshair: { mode: 0, vertLine: { color: css('--axis'), style: 3, labelBackgroundColor: '#2a2e39' }, horzLine: { color: css('--axis'), style: 3, labelBackgroundColor: '#2a2e39' } }, handleScale: { axisPressedMouseMove: true } });
+      timeScale: { borderColor: css('--line'), timeVisible: false, secondsVisible: false, rightOffset: 10, tickMarkFormatter: tickFmt }, crosshair: { mode: 0, vertLine: { color: css('--axis'), style: 3, labelBackgroundColor: '#2a2e39' }, horzLine: { color: css('--axis'), style: 3, labelBackgroundColor: '#2a2e39' } }, handleScale: { axisPressedMouseMove: true } });
   function makeChart() {
     const LW = window.LightweightCharts; if (!LW) return null;
     const opt = () => ({ autoSize: true, localization: { locale: 'nb-NO', dateFormat: 'dd.MM.yy' }, layout: { background: { type: 'solid', color: css('--panel') }, textColor: css('--muted'), fontFamily: getComputedStyle(document.body).fontFamily, fontSize: 13 },
