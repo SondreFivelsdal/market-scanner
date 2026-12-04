@@ -64,13 +64,23 @@
   const lbl = (r, rows) => { const y = new Date(r.d * DAY).getUTCFullYear(); return rows.filter(x => new Date(x.d * DAY).getUTCFullYear() === y).length > 1 ? dmy(r.d) : String(y); };
   const valAt = (r, k) => k >= 0 ? (k < r.path.length ? r.path[k] : undefined) : (r.pre && r.pre.length + k >= 0 && isFinite(r.pre[r.pre.length + k]) ? r.pre[r.pre.length + k] : undefined);
   function medianPath(rows, from, to) { const med = {}; for (let k = from; k <= to; k++) { const v = rows.map(r => valAt(r, k)).filter(x => x !== undefined); med[k] = v.length >= Math.max(2, Math.ceil(rows.length / 3)) ? quant(v, 0.5) : null; } return med; }
+  // Kommende hendelse med kjent (eller anslått) dato, f.eks. neste halvering: vis kursen fram til i dag som en egen «Nå»-linje i dagene før.
+  // Dag 0 har ikke skjedd, så linja kan ikke settes til 0 % der. Den starter i stedet på samme nivå som medianen der vinduet begynner (dag −Før),
+  // slik at du ser om vi ligger over eller under det typiske forløpet fram mot hendelsen.
+  const UPC = { halving: ['2028-04-15', true] };
+  function upcoming(m, ev, k, PN, rows) {
+    const u = UPC[ev]; if (!u || !PN) return null; const T = ser(m, k); if (!T) return null; const nx = dOf(u[0]), q = T.last - nx; if (q >= 0 || q < -PN) return null;
+    const raw = new Float32Array(PN).fill(NaN); for (let i = 0; i < PN; i++) { const d = nx - PN + i; if (d > T.last) break; const ix = at(T, d); if (ix >= 0 && d - T.t[ix] < 7) raw[i] = T.c[ix]; }
+    const i0 = raw.findIndex(v => isFinite(v)); if (i0 < 0) return null; const med = medianPath(rows, -PN + i0, -PN + i0)[-PN + i0], A = med != null ? med : 1, pre = raw.map(v => isFinite(v) ? v / raw[i0] * A : NaN);
+    return { d: nx, est: u[1], path: new Float32Array(0), pre, avail: q, anchor: -PN + i0, A, chg: raw[T.last - (nx - PN)] / raw[i0] - 1 };
+  }
   function chart(res, cur, H, PN = 0) {
     const val = valAt;
     const box = el('div', 'evchart'), W = 760, Hh = 360, P = { l: 56, r: 64, t: 12, b: 30 }, w = W - P.l - P.r, h = Hh - P.t - P.b;
     const s = sv('svg', { viewBox: `0 0 ${W} ${Hh}`, role: 'img', 'aria-label': 'Kursutvikling etter hver gang hendelsen inntraff' }); box.append(s);
     const done = res.rows.filter(r => r !== cur), selOn = S.sel.size > 0, shown = selOn ? done.filter(r => S.sel.has(r.d)) : done;
     const medRows = selOn && shown.length >= 2 ? shown : done, med = medianPath(medRows, -PN, H);
-    const vis = [...shown, ...(cur && S.now ? [cur] : [])]; const all = []; for (const r of vis.length ? vis : res.rows) for (let k = -PN; k <= H; k += 3) { const v = val(r, k); if (v !== undefined) all.push(v); }
+    const up = res.up, vis = [...shown, ...(cur && S.now ? [cur] : []), ...(up && S.now ? [up] : [])]; const all = []; for (const r of vis.length ? vis : res.rows) for (let k = -PN; k <= H; k += 3) { const v = val(r, k); if (v !== undefined) all.push(v); }
     if (S.med) for (let k = -PN; k <= H; k += 3) if (med[k] != null) all.push(med[k]);
     let lo = Math.log(Math.max(0.03, quant(all, 0.01) ?? 0.5)), hi = Math.log(Math.min(60, quant(all, 0.99) ?? 2)); lo = Math.min(lo, Math.log(0.8)); hi = Math.max(hi, Math.log(1.25));
     const X = k => P.l + (k + PN) / (H + PN) * w, Y = r => P.t + (hi - Math.log(Math.max(r, 1e-6))) / (hi - lo) * h, clampY = r => Math.max(P.t, Math.min(P.t + h, Y(r)));
@@ -90,6 +100,8 @@
     if (S.med && Object.values(med).some(v => v != null)) { let d = '', lastK = null; for (let k = -PN; k <= H; k++) { const v = med[k]; if (v == null) continue; d += (d ? 'L' : 'M') + X(k).toFixed(1) + ' ' + clampY(v).toFixed(1); lastK = k; }
       s.append(sv('path', { d, fill: 'none', stroke: css('--fg'), 'stroke-width': 3, 'stroke-linejoin': 'round', 'stroke-dasharray': selOn ? '7 4' : '' })); if (lastK != null) { const t = sv('text', { x: X(lastK) + 5, y: clampY(med[lastK]) + 4, class: 'ax lab', fill: css('--fg') }); t.textContent = 'Median'; s.append(t); } }
     if (cur && S.now) { s.append(sv('path', { d: line(cur), fill: 'none', stroke: css('--blue'), 'stroke-width': 3.4, 'stroke-linejoin': 'round' })); const k = Math.min(H, cur.path.length - 1); s.append(sv('circle', { cx: X(k), cy: clampY(cur.path[k]), r: 4.5, fill: css('--blue') })); endLabel(cur, 'I dag', css('--blue')); }
+    if (up && S.now) { s.append(sv('path', { d: line(up), fill: 'none', stroke: css('--blue'), 'stroke-width': 3.4, 'stroke-linejoin': 'round' })); const v = valAt(up, up.avail);
+      if (v !== undefined) { s.append(sv('circle', { cx: X(up.avail), cy: clampY(v), r: 4.5, fill: css('--blue') })); const t = sv('text', { x: X(up.avail) + 7, y: clampY(v) - 8, class: 'ax lab', fill: css('--blue') }); t.textContent = `Nå (${-up.avail} d før)`; s.append(t); } }
     const mark = d => paths.forEach(([g, r]) => { const on = d != null && r.d === d; g.setAttribute('opacity', d == null ? (selOn ? 0.95 : 0.35) : on ? 1 : 0.15); g.setAttribute('stroke-width', on ? 3.2 : selOn ? 2.4 : 1.3); });
     const vl = sv('line', { y1: P.t, y2: P.t + h, stroke: css('--axis'), 'stroke-dasharray': '3 3', visibility: 'hidden' }); s.append(vl);
     const tip = el('div', 'tip'); tip.style.display = 'none'; box.append(tip);
@@ -100,6 +112,7 @@
       mark(bd < 14 && best ? best.d : null);
       const lines = [k < 0 ? `${-k} dager før` : `Dag ${k}`];
       if (cur && S.now && val(cur, k) !== undefined) lines.push(`I dag-kurven (${dmy(cur.d)}): ${pct(val(cur, k))}`);
+      if (up && S.now && val(up, k) !== undefined) lines.push(`Nå-kurven: ${pct(val(up, k) / up.A)} siden dag −${-up.anchor}`);
       if (S.med && med[k] != null) lines.push(`Median: ${pct(med[k])}`);
       if (selOn) for (const [, rr] of paths) { const vv = val(rr, k); if (vv !== undefined) lines.push(`${lbl(rr, res.rows)}: ${pct(vv)}`); } else if (bd < 14 && best) lines.push(`${dmy(best.d)}: ${pct(val(best, k))}`);
       tip.replaceChildren(...lines.map((t, i) => el(i ? 'div' : 'b', null, t))); tip.style.display = 'grid';
@@ -109,10 +122,13 @@
       let best = null, bd = 16; for (const [, rr] of paths) { const vv = val(rr, k); if (vv === undefined) continue; const dy = Math.abs(clampY(vv) - py); if (dy < bd) { bd = dy; best = rr; } } if (best) { soloSel(S.sel, best.d, ev); box.dispatchEvent(new CustomEvent('redraw', { bubbles: true })); } });
     const colOf = new Map(paths.map(([, r, c]) => [r.d, c])), items = [];
     if (cur) items.push({ key: 'now', label: `I dag (dag ${cur.avail})`, color: css('--blue'), on: S.now });
+    else if (up) items.push({ key: 'now', label: `Nå – ${new Date(up.d * DAY).getUTCFullYear()}${up.est ? ' (anslag)' : ''}`, color: css('--blue'), on: S.now, title: `Kursen fram til i dag, ${-up.avail} dager før neste hendelse${up.est ? ' (datoen er et anslag)' : ''}. Starter på medianens nivå der vinduet begynner (dag −${-up.anchor}).` });
     items.push({ key: 'med', label: `Median (${medRows.length})`, color: css('--fg'), dash: true, on: S.med });
     for (const r of [...done].reverse()) items.push({ key: r.d, label: lbl(r, res.rows), color: colOf.get(r.d) || (r.path[Math.min(H, r.path.length - 1)] >= 1 ? css('--up') : css('--down')), on: !selOn || S.sel.has(r.d), solo: S.sel.size === 1 && S.sel.has(r.d), title: 'Trykk for å vise bare dette året. Shift-trykk for å velge flere.' });
     const lg = legendBtns(items, (k, ev) => { if (k === 'now') S.now = !S.now; else if (k === 'med') S.med = !S.med; else soloSel(S.sel, k, ev); box.dispatchEvent(new CustomEvent('redraw', { bubbles: true })); });
-    box.append(lg, el('p', 'muted small', selOn ? `${S.sel.size} valgt – trykk flere år for å sammenligne, eller trykk et valgt år for å fjerne det.` : 'Trykk på år (eller linjer) for å velge dem – velg flere for å sammenligne.')); return box;
+    box.append(lg, el('p', 'muted small', selOn ? `${S.sel.size} valgt – trykk flere år for å sammenligne, eller trykk et valgt år for å fjerne det.` : 'Trykk på år (eller linjer) for å velge dem – velg flere for å sammenligne.'));
+    if (up && S.now) box.append(el('p', 'muted small', `Blå linje = kursen fram til i dag, ${-up.avail} dager før ${up.est ? 'anslått ' : ''}halvering ${dmy(up.d)}. Den starter på samme nivå som medianen på dag −${-up.anchor} – siden da er kursen ${pct(1 + up.chg)}.`));
+    return box;
   }
   // over grafen: «Vis alle» når et utvalg er aktivt, og forslag: hvilke tidligere år har kurven mest lik i dag?
   function simCases(cur, done) { const k = cur ? cur.avail : 0; if (!cur || k < 14) return [];
@@ -408,6 +424,7 @@
     head.append(hr);
     if (!res || !res.rows.length) { const all = datesFor(m, S.ev, S.a); head.append(el('p', 'muted', all.length ? `Hendelsen har skjedd ${all.length} ganger, men ingen av gangene er innenfor kursdataene for ${A.name} (data fra ${dmy(dOf(A.from))}).` : `Ingen tilfeller funnet for ${A.name}.`)); box.replaceChildren(head); return; }
     const rows = res.rows, lastRow = rows[rows.length - 1], cur = lastRow && lastRow.avail < 730 ? lastRow : null; // pågående: siste gang er under 2 år siden
+    res.up = cur ? null : upcoming(m, S.ev, S.a, S.pre, rows);
     const done = rows.filter(r => r !== cur), st = summary(rows.filter(r => r !== cur || r.avail >= 365));
     head.append(el('p', 'muted small', `${done.length} tidligere ${done.length === 1 ? 'tilfelle' : 'tilfeller'} fra ${dmy(done.length ? done[0].d : rows[0].d)} · kurser fra ${T.src || 'ukjent kilde'} (${T.from} – ${T.to})${done.length < 5 ? ' · få tilfeller, tolk med stor forsiktighet' : ''}`));
     // nå-boks
