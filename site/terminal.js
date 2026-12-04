@@ -31,7 +31,26 @@
   const my = t => new Date(t).toLocaleDateString('nb-NO', { month: 'long', year: 'numeric' });
   const cls = v => v > 0 ? 'up' : v < 0 ? 'down' : '';
   const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-  const names = () => window.NAMES || {}, list = () => window.COINS || ['BTC'];
+  // Gull og sølv: ekte lys fra Yahoo Finance (COMEX-futures), bygget hvert kvarter til data/metals.json – ikke Binance
+  const METALS = ['GOLD', 'SILVER'], isMetal = s => METALS.includes(s);
+  const names = () => Object.assign({ GOLD: 'Gull', SILVER: 'Sølv' }, window.NAMES || {}), list = () => (window.COINS || ['BTC']).concat(METALS);
+  let metP = null, metAt = 0;
+  const metals = force => { if (metP && !(force && Date.now() - metAt > 3e5)) return metP; metAt = Date.now();
+    return (metP = fetch('data/metals.json?t=' + Math.floor(Date.now() / 3e5), { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(M => { for (const k of METALS) { const B = M[k] && (M[k]['15m'] || M[k]['1h']); if (!B || !B.length) continue; const L = B[B.length - 1], p0 = B.find(b => b[0] >= L[0] - 864e5);
+        window.__live[k] = { p: L[4], chg: p0 ? (L[4] / p0[1] - 1) * 100 : 0, t: (M[k].at || L[0]), metal: true }; } return M; })
+      .catch(e => { metP = null; throw e; })); };
+  // sett sammen 4t / uke / måned fra 1t og 1d (UTC-grenser, uke = mandag)
+  function aggr(B, tf) { const out = []; const bk = t => { if (tf === '4h') return Math.floor(t / 144e5) * 144e5; const d = new Date(t);
+      if (tf === '1M') return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); const day = Math.floor(t / 864e5); return (day - (new Date(day * 864e5).getUTCDay() + 6) % 7) * 864e5; };
+    for (const b of B) { const k = bk(b.t), L = out[out.length - 1]; if (L && L.t === k) { L.h = Math.max(L.h, b.h); L.l = Math.min(L.l, b.l); L.c = b.c; L.v += b.v; L.qv += b.qv; L.ct = b.ct; } else out.push(Object.assign({}, b, { t: k })); }
+    return out; }
+  function metalBars(M, sym, tf) { const m = M[sym]; if (!m) return null; const src = tf === '4h' ? '1h' : tf === '1w' || tf === '1M' ? '1d' : tf, A = m[src]; if (!A || !A.length) return null;
+    const step = { '15m': 9e5, '1h': 36e5, '1d': 864e5 }[src], B = A.map(x => ({ t: x[0], o: x[1], h: x[2], l: x[3], c: x[4], v: x[5], qv: x[5] * x[4], ct: x[0] + step - 1 }));
+    const R = src === tf ? B : aggr(B, tf); if (tf !== src) { const end = { '4h': 144e5, '1w': 6048e5 }[tf]; R.forEach((b, i) => { b.ct = i + 1 < R.length ? R[i + 1].t - 1 : end ? b.t + end - 1 : Date.UTC(new Date(b.t).getUTCFullYear(), new Date(b.t).getUTCMonth() + 1, 1) - 1; }); }
+    return R; }
+  function metalK(sym, tf, c, force) { return metals(force).then(M => { const B = metalBars(M, sym, tf); if (!B || !B.length) throw new Error('ingen data for ' + tf); c.B = B; c.done = true; c.at = Date.now(); c.err = null; return c; })
+    .catch(e => { c.err = String(e.message || e); c.errAt = Date.now(); return c; }).finally(() => { c.p = null; }); }
   const getJSON = (url, ms = 12000) => { const c = new AbortController(), to = setTimeout(() => c.abort(), ms);
     return fetch(url, { cache: 'no-store', signal: c.signal }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).finally(() => clearTimeout(to)); };
   const hist = () => { const H = dash.data('history'); return H.status === 'ok' ? H.data : null; };
@@ -43,6 +62,7 @@
   function loadK(sym, tf, force) {
     const k = key(sym, tf), c = T.kl[k] || (T.kl[k] = { B: null, at: 0, err: null, errAt: 0, p: null });
     if (c.p) return c.p; if (!force && c.B && Date.now() - c.at < 2e4) return Promise.resolve(c);
+    if (isMetal(sym)) return (c.p = metalK(sym, tf, c, false));
     c.p = getJSON(`${BIN}klines?symbol=${sym}USDT&interval=${tf}&limit=1000`).then(a => { if (!Array.isArray(a) || !a.length) throw new Error('tomt svar'); const NB = mapK(a);
       c.B = c.B && c.B.length && c.B[0].t < NB[0].t ? c.B.filter(b => b.t < NB[0].t).concat(NB) : NB; if (a.length < 1000) c.done = true; c.at = Date.now(); c.err = null; return c; })
       .catch(e => { c.err = String(e.message || e); c.errAt = Date.now(); return c; }).finally(() => { c.p = null; });
@@ -50,6 +70,7 @@
   }
   function tickK(sym, tf) {
     const c = T.kl[key(sym, tf)]; if (!c || !c.B) return loadK(sym, tf, true); if (c.p) return c.p;
+    if (isMetal(sym)) return (c.p = metalK(sym, tf, c, true));
     c.p = getJSON(`${BIN}klines?symbol=${sym}USDT&interval=${tf}&limit=3`).then(a => { for (const b of mapK(a)) { const L = c.B[c.B.length - 1]; if (b.t === L.t) c.B[c.B.length - 1] = b; else if (b.t > L.t) c.B.push(b); } c.at = Date.now(); c.err = null; return c; })
       .catch(e => { c.err = String(e.message || e); c.errAt = Date.now(); return c; }).finally(() => { c.p = null; });
     return c.p;
@@ -154,7 +175,7 @@
       const ath = el('span', 'ath', t && t.dd != null ? (t.dd > -0.005 ? 'På rekordnivå' : `${pct0(t.dd)} fra toppen`) : '');
       const tg = el('span', 'tags'); u.tags.slice(0, 2).forEach(x => { const q = el('span', 'tg ' + x[2], x[1]); q.title = x[3]; tg.append(q); });
       b.append(nm, px, el('span', 'pill ' + c, lab), ath); if (u.tags.length) b.append(tg); b.title = u.tags.map(x => x[3]).join(' · ');
-      b.addEventListener('click', () => { T.sym = s; dash.setParams({ coin: s }); drawCoins(); drawBar(); drawDetail(true); const d = document.getElementById('tm-detail'); if (d.getBoundingClientRect().top > window.innerHeight * 0.5) d.scrollIntoView({ behavior: 'smooth' }); });
+      b.addEventListener('click', () => { T.sym = s; dash.setParams({ coin: s }); drawCoins(); drawBar(); controls(); drawDetail(true); const d = document.getElementById('tm-detail'); if (d.getBoundingClientRect().top > window.innerHeight * 0.5) d.scrollIntoView({ behavior: 'smooth' }); });
       return b; }));
   }
   function loadDays(force) { if (!force && Date.now() - T.dayAt < 5 * 6e4) return; T.dayAt = Date.now();
@@ -212,7 +233,7 @@
   function hover(b, last, time) { const box = document.getElementById('tm-hover'), C = T.chart; if (!box || !b || !C) return; const tf = T.tf, n = names()[T.sym] || T.sym;
     const fut = time != null && !C.byT.has(time), when = fmtTime(time != null ? time : ts(b.t));
     const r1 = el('div', 'r'), c = b.c >= b.o ? 'up' : 'down', v = (k, x) => { const s2 = el('span'); s2.append(el('span', 'muted', k), el('b', fut ? 'muted' : c, fut ? '–' : price(x).replace(' $', ''))); return s2; };
-    r1.append(el('b', null, `${n} · ${TFL[tf][0]} · Binance`), v('Å', b.o), v('H', b.h), v('L', b.l), v('S', b.c), el('b', fut ? 'muted' : c, fut ? '' : `${b.c >= b.o ? '+' : '−'}${price(Math.abs(b.c - b.o)).replace(' $', '')} (${pct(b.c / b.o - 1)})`), el('span', 'when', when));
+    r1.append(el('b', null, `${n} · ${TFL[tf][0]} · ${isMetal(T.sym) ? 'Yahoo Finance (COMEX)' : 'Binance'}`), v('Å', b.o), v('H', b.h), v('L', b.l), v('S', b.c), el('b', fut ? 'muted' : c, fut ? '' : `${b.c >= b.o ? '+' : '−'}${price(Math.abs(b.c - b.o)).replace(' $', '')} (${pct(b.c / b.o - 1)})`), el('span', 'when', when));
     const rows = [r1], tm = time != null ? time : ts(b.t), tr = trend(T.sym);
     for (const [k, nm, col] of LEG) { if (!T.ind[k]) continue; let val = null;
       if (k === 'bb') { const u = C.val && C.val.bbU && C.val.bbU.get(tm), l = C.val && C.val.bbL && C.val.bbL.get(tm); if (u == null) continue; val = `${price(l).replace(' $', '')} – ${price(u).replace(' $', '')}`; }
@@ -230,7 +251,7 @@
     // dagsverdier (f.eks. 200-dagerslinja) på uke- og månedsgraf: verdien fra siste dag i hvert lys
     const fromDaily = (DB, arr) => { const out = new Array(B.length).fill(null); let j = 0; for (let i = 0; i < B.length; i++) { const end = i + 1 < B.length ? B[i + 1].t : Infinity; while (j + 1 < DB.length && DB[j + 1].t < end) j++; if (DB[j] && DB[j].t < end && DB[j].t >= B[i].t) out[i] = arr[j]; } return out; };
     const big = tf === '1w' || tf === '1M';
-    if (full || C.k !== k) { const p = prec(B[B.length - 1].c); C.S.candle.applyOptions({ priceFormat: { type: 'price', precision: p, minMove: Math.pow(10, -p) } }); C.ch.applyOptions({ timeScale: { timeVisible: MS[tf] < MS['1d'] } }); }
+    if (full || C.k !== k) { const p = isMetal(T.sym) ? 2 : prec(B[B.length - 1].c); C.S.candle.applyOptions({ priceFormat: { type: 'price', precision: p, minMove: Math.pow(10, -p) } }); C.ch.applyOptions({ timeScale: { timeVisible: MS[tf] < MS['1d'] } }); }
     C.byT = new Map(B.map(b => [ts(b.t), b]));
     C.fut = futTimes(B, FUT); const CB = T.ctype === 'ha' ? heikin(B) : B; C.S.candle.setData(CB.map(b => ({ time: ts(b.t), open: b.o, high: b.h, low: b.l, close: b.c })).concat(C.fut.map(time => ({ time })))); chartType(B);
     C.S.vol.setData(T.ind.vol ? B.map(b => ({ time: ts(b.t), value: b.qv, color: (b.c >= b.o ? up : dn) + '40' })) : []);
@@ -290,7 +311,7 @@
   const W2Z = [[0, 0.75, '#a855f7', 'Fire sale'], [0.75, 1, '#3b82f6', 'Very cheap'], [1, 1.25, '#22c55e', 'Cheap'], [1.25, 1.5, '#eab308', 'Fair value'], [1.5, 1.75, '#f97316', 'Expensive'], [1.75, 1e3, '#ef4444', 'Very expensive']];
   const HALV = [['2012-11-28', false], ['2016-07-09', false], ['2020-05-11', false], ['2024-04-20', false], ['2028-04-15', true]];
   function overlays(C, w) {
-    const B = C.B; if (!B || !B.length || (!T.ind.w200z && !T.ind.halv)) return [];
+    const B = C.B; if (!B || !B.length || isMetal(T.sym) || (!T.ind.w200z && !T.ind.halv)) return []; // halvering og 200W-soner er Bitcoin-modeller
     const NS = 'http://www.w3.org/2000/svg', H = C.ch.timeScale().height ? C.layer.clientHeight - C.ch.timeScale().height() : C.layer.clientHeight - 28;
     const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('width', w); svg.setAttribute('height', Math.max(0, H)); svg.style.position = 'absolute'; svg.style.left = '0'; svg.style.top = '0';
     const mk = (tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); svg.append(e); return e; };
@@ -329,7 +350,7 @@
     return out; }
   function status() {
     const box = document.getElementById('tm-status'); const tf = T.tf, c = T.kl[key(T.sym, tf)]; if (!box || !c) return;
-    if (!c.B) { box.className = 'down small'; box.textContent = c.err ? 'Kursdata er ikke tilgjengelig akkurat nå (Binance svarte ikke). Prøver igjen automatisk.' : 'Henter kurser …'; return; }
+    if (!c.B) { box.className = 'down small'; box.textContent = c.err ? `Kursdata er ikke tilgjengelig akkurat nå (${isMetal(T.sym) ? 'metalldata mangler' : 'Binance svarte ikke'}). Prøver igjen automatisk.` : 'Henter kurser …'; return; }
     const late = Date.now() - c.at > 5 * 6e4, gaps = RG.gaps(c.B, MS[tf] * (tf === '1M' ? 1.1 : 1));
     let t = `${hm(c.at)} (norsk tid)`;
     if (c.err) t += ` · ⚠ siste oppdatering feilet`; else if (late) t += ' · ⚠ kan være forsinket';
@@ -410,7 +431,7 @@
     const bar = document.getElementById('tm-tools'); if (!bar) return;
     const g1 = el('div', 'tgroup'); g1.setAttribute('role', 'group'); g1.setAttribute('aria-label', 'Tidsramme for hvert lys');
     Object.entries(TFL).forEach(([k, [s2, l]]) => g1.append(btn(s2, k === T.tf, () => setTf(k), `Hvert lys = ${l}`)));
-    const sym = btn('', null, openSym, 'Søk etter symbol', 'symb'); sym.innerHTML = `<svg viewBox="0 0 20 20" width="15" height="15"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12.5 12.5L17 17" stroke="currentColor" stroke-width="1.5"/></svg><b>${T.sym || ''}USDT</b>`;
+    const sym = btn('', null, openSym, 'Søk etter symbol', 'symb'); sym.innerHTML = `<svg viewBox="0 0 20 20" width="15" height="15"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12.5 12.5L17 17" stroke="currentColor" stroke-width="1.5"/></svg><b>${isMetal(T.sym) ? { GOLD: 'XAUUSD', SILVER: 'XAGUSD' }[T.sym] : (T.sym || '') + 'USDT'}</b>`;
     const ct = ctMenu(), ib = btn('', null, openInd, 'Indikatorer, mål og strategier ( / )', 'indb'); ib.innerHTML = '<i class="fx">ƒx</i> Indikatorer';
     const fs = btn('⛶', null, fullscreen, 'Fullskjerm', 'fsb');
     bar.replaceChildren(sym, sep(), g1, sep(), ct, sep(), ib, el('span', 'grow'), fs);
@@ -506,7 +527,7 @@
     dialog({ title: 'Indikatorer', cats, pick: it => { if (it.b) { T.ind[it.id] = !T.ind[it.id]; save(); paint(); rpanel(); } else addInd(it.id); },
       items: () => [...Object.entries(IND_BUILTIN()).filter(([k]) => !BDUP[k] || T.ind[k]).map(([k, l]) => ({ id: k, b: 1, name: l, sub: `${BCAT[k] || 'Trend'} · Market Scanner`, cat: BCAT[k] || 'Trend', keys: 'market scanner innebygd', on: !!T.ind[k] })),
         ...IND.DEFS.map(d => ({ id: d.id, name: d.n, sub: `${d.cat} · ${d.t === 'pane' ? 'eget panel' : 'i grafen'}`, cat: d.cat, keys: d.s, on: T.uind.filter(u => u.id === d.id).length || 0 }))] }); }
-  function openSym() { dialog({ title: 'Symbolsøk', items: () => list().map(s2 => ({ id: s2, name: `${s2}USDT`, sub: `${names()[s2] || s2} · Binance · krypto`, keys: names()[s2] || '', on: s2 === T.sym })), pick: (it, close) => { close(); dash.setParams({ coin: it.id }); } }); }
+  function openSym() { dialog({ title: 'Symbolsøk', items: () => list().map(s2 => ({ id: s2, name: isMetal(s2) ? { GOLD: 'XAUUSD', SILVER: 'XAGUSD' }[s2] : `${s2}USDT`, sub: isMetal(s2) ? `${names()[s2]} · COMEX-futures via Yahoo · råvare` : `${names()[s2] || s2} · Binance · krypto`, keys: (names()[s2] || '') + (isMetal(s2) ? ' gold silver gull sølv metall råvare xau xag' : ''), on: s2 === T.sym })), pick: (it, close) => { close(); dash.setParams({ coin: it.id }); } }); }
   document.addEventListener('keydown', e => { const tg = e.target; if (document.getElementById('terminal').hidden || (tg && /INPUT|TEXTAREA|SELECT/.test(tg.tagName)) || document.querySelector('.idlg-bg')) return;
     if (e.key === '/' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); openInd(); } });
 
@@ -529,7 +550,7 @@
     bi.forEach(([k, l]) => out.push(row('<svg viewBox="0 0 20 20" width="20" height="20"><path d="M3 14l4-5 3 3 7-8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>', l, 'Market Scanner', false, false, { eye: () => { T.ind[k] = false; save(); paint(); rpanel(); }, del: () => { T.ind[k] = false; save(); paint(); rpanel(); } })));
     const add = btn('', null, openInd, 'Legg til indikator', 'tadd'); add.innerHTML = '<i class="fx">ƒx</i> Legg til indikator'; out.push(add); box.replaceChildren(...out); }
   function dataWin(b, fut, tm) { if (T.rtab !== 'data') return; const box = document.getElementById('tm-dwin'), C = T.chart; if (!box || !C) return; const rows = [], kv = (k, v, c) => { const r = el('div', 'dkv'); const vv = el('b', c || null, v); r.append(el('span', 'muted', k), vv); rows.push(r); };
-    rows.push(el('div', 'tsec', `${T.sym}USDT · ${TFL[T.tf][0]}`)); kv('Dato', fmtTime(tm));
+    rows.push(el('div', 'tsec', `${isMetal(T.sym) ? { GOLD: "XAUUSD", SILVER: "XAGUSD" }[T.sym] : T.sym + "USDT"} · ${TFL[T.tf][0]}`)); kv('Dato', fmtTime(tm));
     if (!fut) { const i = C.B.indexOf(b), pv = i > 0 ? C.B[i - 1].c : null, c = b.c >= b.o ? 'up' : 'down'; kv('Åpning', price(b.o), c); kv('Høy', price(b.h), c); kv('Lav', price(b.l), c); kv('Lukk', price(b.c), c);
       if (pv) kv('Endring', `${pct(b.c / pv - 1)}`, cls(b.c - pv)); kv('Spenn (H–L)', pct(b.h / b.l - 1)); kv('Volum', b.qv ? usdK(b.qv) : nf(b.v)); }
     for (const u of T.uind) { const U = C.U[u.u], d = IND.byId[u.id]; if (!U || !d) continue; if (U.out.lines.length > 1) rows.push(el('div', 'tsec', IND.label(d, u.p))); U.out.lines.forEach((Ln, k) => { const v = U.maps[k].get(tm); kv(U.out.lines.length > 1 ? Ln.n : IND.label(d, u.p), v == null ? '–' : fmtV(v)); }); }
@@ -554,7 +575,7 @@
     tickK(T.sym, tf).then(() => { if (tf === T.tf) { paint(); status(); } poll(); }); loadDays(); }, POLL[tf]); }
   function render() {
     if (typeof RG === 'undefined') return; const p = dash.params(), L = list();
-    if (p.coin && L.includes(p.coin) && p.coin !== T.sym) { T.sym = p.coin; if (T.built) drawDetail(true); }
+    if (p.coin && L.includes(p.coin) && p.coin !== T.sym) { T.sym = p.coin; if (T.built) { controls(); drawDetail(true); } }
     if (!T.sym) T.sym = L[0];
     if (!T.built) { T.built = true; T.chart = makeChart(); rtabs(); if (!T.chart) document.getElementById('tm-status').textContent = 'Grafbiblioteket kunne ikke lastes.'; controls();
       loadGlobal(); setInterval(() => { if (!document.hidden) loadGlobal(); }, 5 * 6e4); loadDays(true); drawDetail(true); }

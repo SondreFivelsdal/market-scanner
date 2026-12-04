@@ -71,6 +71,10 @@ jobs:
         run: node scripts/events.js
         env:
           PAGES_URL: https://sondrefivelsdal.github.io/market-scanner/
+      - name: Gull og sølv til Graf (Yahoo Finance)
+        if: steps.build.outputs.deploy == 'true'
+        continue-on-error: true   # en feil her skal ikke stoppe oppdateringen; forrige fil beholdes
+        run: node scripts/metals.js
       - name: Backtest av daytrading-oppsett (én gang i døgnet)
         if: steps.build.outputs.deploy == 'true'
         continue-on-error: true
