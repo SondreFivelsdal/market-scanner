@@ -84,7 +84,8 @@
         grid: { vertLines: { visible: false }, horzLines: { color: css('--grid') } }, rightPriceScale: { borderColor: css('--line'), minimumWidth: 76, mode: P.log && !S.lin[c.id] ? 1 : 0 }, leftPriceScale: { visible: P.series.some(s => s.scale === 'left'), borderColor: css('--line') },
         timeScale: Object.assign({ borderColor: css('--line'), visible: last, rightOffset: 4 }, ov ? { tickMarkFormatter: dayLab } : {}), crosshair: { mode: 0 } });
       let first = null; P.series.forEach(s => { const base = { priceLineVisible: false, lastValueVisible: true, title: '', priceScaleId: s.scale === 'left' ? 'left' : 'right' }, col = rc(s.color); let x;
-        if (s.type === 'area') x = ch.addAreaSeries(Object.assign(base, { lineColor: col, topColor: col + '40', bottomColor: col + '05', lineWidth: s.w || 2 }));
+        if (s.type === 'hist') x = ch.addHistogramSeries(Object.assign(base, { color: col, lastValueVisible: false }));
+        else if (s.type === 'area') x = ch.addAreaSeries(Object.assign(base, { lineColor: col, topColor: col + '40', bottomColor: col + '05', lineWidth: s.w || 2 }));
         else if (s.type === 'baseline') x = ch.addBaselineSeries(Object.assign(base, { baseValue: { type: 'price', price: s.base || 0 }, topLineColor: '#ef5350', topFillColor1: 'rgba(239,83,80,.25)', topFillColor2: 'rgba(239,83,80,.03)', bottomLineColor: '#26a69a', bottomFillColor1: 'rgba(38,166,154,.03)', bottomFillColor2: 'rgba(38,166,154,.28)', lineWidth: 1.5 }));
         else x = ch.addLineSeries(Object.assign(base, { color: col, lineWidth: s.w || 1.5, lineStyle: s.dash ? 2 : 0, crosshairMarkerVisible: false }));
         x.setData(s.data.map(d => d.color ? Object.assign({}, d, { color: rc(d.color) }) : d)); if (s.markers) x.setMarkers(s.markers); if (P.range) x.applyOptions({ autoscaleInfoProvider: () => ({ priceRange: { minValue: P.range[0], maxValue: P.range[1] } }) });

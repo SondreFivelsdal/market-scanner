@@ -25,7 +25,7 @@ function compute({ btc, spx, gold, oil, cm, wiki, now = Date.now() }) {
   // daglige mål: Mayer (kurs / 200-dagers snitt)
   const dv = btc.map(x => x.v), d200 = sma(dv, 200), dIdx = new Map(btc.map((x, i) => [x.d, i]));
   // on-chain fra Coin Metrics: realisert pris = markedsverdi / MVRV / antall bitcoins. MVRV-Z = (markedsverdi − realisert verdi) / standardavvik av markedsverdi (bare fortiden).
-  const oc = (cm || []).filter(x => x.mvrv > 0 && x.mcap > 0 && x.sply > 0).map(x => ({ d: x.d, rp: x.mcap / x.mvrv / x.sply, mvrv: x.mvrv, mcap: x.mcap, rcap: x.mcap / x.mvrv, inEx: x.inEx, outEx: x.outEx, exSply: x.exSply, cdd: x.cdd, sply: x.sply }));
+  const oc = (cm || []).filter(x => x.mvrv > 0 && x.mcap > 0 && x.sply > 0).map(x => ({ d: x.d, rp: x.mcap / x.mvrv / x.sply, mvrv: x.mvrv, mcap: x.mcap, rcap: x.mcap / x.mvrv, inEx: x.inEx, outEx: x.outEx, exSply: x.exSply, cdd: x.cdd, sply: x.sply, old1: x.old1, old5: x.old5 }));
   // Balanced Price (David Puell) = realisert pris − Transferred Price, der Transferred Price = Σ(coin days destroyed × kurs) / (antall bitcoins × dager siden genesis).
   // Krever coin days destroyed fra start (Open Bitcoin Metrics); mangler de, beregnes ingenting. Dager etter siste CDD-verdi får ingen verdi (aldri en del-sum).
   if (oc.length && oc.filter(x => x.cdd != null).length > oc.length * 0.98) { const G = Math.floor(Date.UTC(2009, 0, 3) / DAY); let cum = 0;
@@ -74,7 +74,17 @@ function compute({ btc, spx, gold, oil, cm, wiki, now = Date.now() }) {
     risk: nowRisk ? r3(nowRisk.risk) : null, red, ...cur, net4w: fl4.length ? Math.round(fl4.reduce((s, f) => s + f.net, 0)) : null, inPct: r3(inNow), ex: flows.length ? flows[flows.length - 1].ex : null,
     ex1y: (() => { const f = flows.filter(x => x.ex != null); if (f.length < 53) return null; return r3(f[f.length - 1].ex / f[f.length - 53].ex - 1); })(),
     wiki4w: wkFull.length ? Math.round(wkFull.slice(-4).reduce((s, x) => s + x.v, 0) / Math.min(4, wkFull.length)) : null, wikiMax: wkFull.length ? Math.max(...wkFull.map(x => x.v)) : null };
-  return { built: new Date(now).toISOString(), now: now0, cycles: cyc.map(({ botK, topK, ...c }) => c), atBot, atTop, streaks: streaks.slice(-12), ext,
+  // Aktivitet fra gamle mynter og børser (0–1), inspirert av «Whale Activity Score». Fire deler, hver som 7-dagers sum delt på antall bitcoins
+  // (børs: andel av markedsverdien), rangert mot de foregående 730 dagene (0 = lavest, 1 = høyest). Scoren er snittet av delene som finnes (minst 3).
+  // Ingen innsyn i framtiden: hver dag rangeres bare mot dager før den.
+  const whale = (() => { const n = oc.length; if (n < 400) return null;
+    const comp = [x => x.old1 != null ? x.old1 / x.sply : null, x => x.old5 != null ? x.old5 / x.sply : null, x => x.cdd != null ? x.cdd / x.sply : null, x => x.inEx != null ? x.inEx / x.mcap : null];
+    const S = comp.map(f => { const raw = oc.map(f), o = new Array(n).fill(null); for (let i = 6; i < n; i++) { let s2 = 0, ok = true; for (let j = i - 6; j <= i; j++) { if (raw[j] == null) { ok = false; break; } s2 += raw[j]; } if (ok) o[i] = s2; } return o; });
+    const P = S.map(a => { const o = new Array(n).fill(null); for (let i = 0; i < n; i++) { if (a[i] == null) continue; let lo = 0, tot = 0; for (let j = Math.max(0, i - 730); j < i; j++) if (a[j] != null) { tot++; if (a[j] < a[i]) lo++; } if (tot >= 180) o[i] = lo / tot; } return o; });
+    const rowsW = []; for (let i = 0; i < n; i++) { const v = P.map(a => a[i]), ok = v.filter(x => x != null); if (ok.length < 3) continue; rowsW.push([oc[i].d, r3(ok.reduce((a, b) => a + b, 0) / ok.length), ...v.map(x => x == null ? null : Math.round(x * 100) / 100)]); }
+    return rowsW.length ? { cols: ['Gamle mynter flyttet (≥1 år)', 'Svært gamle mynter (≥5 år)', 'Coin days destroyed', 'Inn på børser'], d: rowsW } : null; })();
+  if (whale) console.log('Aktivitet fra gamle mynter', whale.d.length, 'dager, siste', iso(whale.d[whale.d.length - 1][0]), whale.d[whale.d.length - 1].slice(1).join(' '));
+  return { built: new Date(now).toISOString(), now: now0, whale, cycles: cyc.map(({ botK, topK, ...c }) => c), atBot, atTop, streaks: streaks.slice(-12), ext,
     w: rows.map(r => [r.d, sig(r.p), sig(r.w200), sig(r.w50), sig(r.rp), r3(r.z), r3(r.risk), r3(r.mvrv), r.bp ? sig(r.bp) : null]),
     flows: flows.map((f, k) => [f.d, Math.round(f.net / 1e6), f.ex != null ? Math.round(f.ex) : null, r3(inPct[k])]),
     wiki: wkFull.map(x => [x.d, x.v]), rel, src: { price: 'Bitstamp (dagslukk)', onchain: oc.length ? 'Coin Metrics Community (CapMVRVCur, CapMrktCurUSD, SplyCur, FlowInExUSD, FlowOutExUSD, SplyExNtv' + ')' + (oc.some(x => x.bp) ? ' · coin days destroyed: Open Bitcoin Metrics (CC BY 4.0)' : '') : null, wiki: wk.length ? 'Wikimedia: sidevisninger av «Bitcoin» på engelsk Wikipedia' : null } };
@@ -82,6 +92,7 @@ function compute({ btc, spx, gold, oil, cm, wiki, now = Date.now() }) {
 
 // ------------------------------------------------------------------ henting (brukes av events.js)
 const OBM = 'https://raw.githubusercontent.com/diegorllanos/open-bitcoin-metrics/main/metrics/obm_cdd_btcxdays_daily/obm_cdd_btcxdays_daily.csv';
+const OBM_AGE = 'https://raw.githubusercontent.com/diegorllanos/open-bitcoin-metrics/main/metrics/obm_spent_value_age_band_btc_daily/obm_spent_value_age_band_btc_daily.csv';
 async function fetchCM(get) { const out = new Map(); let next = 'https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=CapMVRVCur,CapMrktCurUSD,SplyCur,FlowInExUSD,FlowOutExUSD,SplyExNtv&frequency=1d&page_size=10000&start_time=2010-07-18';
   for (let k = 0; k < 10 && next; k++) { const j = await get(next); for (const x of j.data) { const d = Math.floor(Date.parse(x.time) / DAY); out.set(d, { d, mvrv: +x.CapMVRVCur || null, mcap: +x.CapMrktCurUSD || null, sply: +x.SplyCur || null, inEx: x.FlowInExUSD != null ? +x.FlowInExUSD : null, outEx: x.FlowOutExUSD != null ? +x.FlowOutExUSD : null, exSply: x.SplyExNtv != null ? +x.SplyExNtv : null }); } next = j.next_page_url || null; }
   // coin days destroyed for Balanced Price: Open Bitcoin Metrics (fra egen full node, fra 2009, oppdateres daglig, data CC BY 4.0).
@@ -90,6 +101,12 @@ async function fetchCM(get) { const out = new Map(); let next = 'https://communi
     for (const line of t.split('\n').slice(1)) { const c = line.split(','); if (c.length < 3) continue; const o = out.get(Math.floor(Date.parse(c[0] + 'T00:00:00Z') / DAY)), v = +c[2]; if (o && isFinite(v)) { o.cdd = v; n++; } }
     let last = null; for (const line of t.trim().split('\n').reverse()) { const c = line.split(','); if (/^\d{4}-/.test(c[0])) { last = c[0]; break; } }
     console.log('Open Bitcoin Metrics CDD', n, 'dager, til', last); } catch (e) { console.log('Open Bitcoin Metrics CDD mangler', e.message); }
+  // bitcoins som flyttes, fordelt på hvor lenge de hadde ligget i ro (Open Bitcoin Metrics) – til «aktivitet fra gamle mynter»
+  try { const t = await get(OBM_AGE, { text: true }), L = t.trim().split('\n'), H = L[0].split(','), ix = n2 => H.indexOf(n2); let n = 0;
+    const c1 = ['1y_2y', '2y_3y', '3y_5y', '5y_7y', '7y_10y', '10y_plus'].map(b => ix('spent_value_' + b + '_btc')), c5 = ['5y_7y', '7y_10y', '10y_plus'].map(b => ix('spent_value_' + b + '_btc'));
+    if (c1.some(i => i < 0)) throw new Error('ukjente kolonner');
+    for (const line of L.slice(1)) { const c = line.split(','), o = out.get(Math.floor(Date.parse(c[0] + 'T00:00:00Z') / DAY)); if (!o) continue; const v1 = c1.reduce((a, i) => a + (+c[i] || 0), 0), v5 = c5.reduce((a, i) => a + (+c[i] || 0), 0); o.old1 = v1; o.old5 = v5; n++; }
+    console.log('Open Bitcoin Metrics aldersgrupper', n, 'dager'); } catch (e) { console.log('Open Bitcoin Metrics aldersgrupper mangler', e.message); }
   return [...out.values()].sort((a, b) => a.d - b.d); }
 async function fetchWiki(get) { const end = new Date().toISOString().slice(0, 10).replace(/-/g, '');
   const j = await get(`https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/Bitcoin/daily/20150701/${end}`);
