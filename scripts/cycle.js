@@ -25,12 +25,16 @@ function compute({ btc, spx, gold, oil, cm, wiki, now = Date.now() }) {
   // daglige mål: Mayer (kurs / 200-dagers snitt)
   const dv = btc.map(x => x.v), d200 = sma(dv, 200), dIdx = new Map(btc.map((x, i) => [x.d, i]));
   // on-chain fra Coin Metrics: realisert pris = markedsverdi / MVRV / antall bitcoins. MVRV-Z = (markedsverdi − realisert verdi) / standardavvik av markedsverdi (bare fortiden).
-  const oc = (cm || []).filter(x => x.mvrv > 0 && x.mcap > 0 && x.sply > 0).map(x => ({ d: x.d, rp: x.mcap / x.mvrv / x.sply, mvrv: x.mvrv, mcap: x.mcap, rcap: x.mcap / x.mvrv, inEx: x.inEx, outEx: x.outEx, exSply: x.exSply }));
+  const oc = (cm || []).filter(x => x.mvrv > 0 && x.mcap > 0 && x.sply > 0).map(x => ({ d: x.d, rp: x.mcap / x.mvrv / x.sply, mvrv: x.mvrv, mcap: x.mcap, rcap: x.mcap / x.mvrv, inEx: x.inEx, outEx: x.outEx, exSply: x.exSply, cdd: x.cdd, sply: x.sply }));
+  // Balanced Price (David Puell) = realisert pris − Transferred Price, der Transferred Price = Σ(coin days destroyed × kurs) / (antall bitcoins × dager siden genesis).
+  // Krever Coin Metrics TxTfrValDayDst fra start; mangler den, beregnes ingenting (aldri en del-sum som ser riktig ut).
+  if (oc.length && oc.filter(x => x.cdd != null).length > oc.length * 0.98) { const G = Math.floor(Date.UTC(2009, 0, 3) / DAY); let cum = 0;
+    for (const x of oc) { cum += (x.cdd || 0) * (x.mcap / x.sply); const tp = cum / (x.sply * (x.d - G)); x.bp = x.rp - tp > 0 ? x.rp - tp : null; } }
   { let n = 0, s = 0, s2 = 0; for (const x of oc) { n++; s += x.mcap; s2 += x.mcap * x.mcap; const sd = Math.sqrt(Math.max(0, s2 / n - (s / n) ** 2)); x.z = n >= 365 && sd > 0 ? (x.mcap - x.rcap) / sd : null; } }
   const ocBy = d => { let lo = 0, hi = oc.length - 1, r = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (oc[m].d <= d) { r = m; lo = m + 1; } else hi = m - 1; } return r >= 0 && d - oc[r].d <= 7 ? oc[r] : null; };
   // per uke
   const rows = W.map((x, k) => { const i = dIdx.get(x.d), o = ocBy(x.d);
-    return { d: x.d, p: x.v, w200: w200[k], w50: w50[k], mayer: i != null && d200[i] ? x.v / d200[i] : null, rp: o ? o.rp : null, mvrv: o ? o.mvrv : null, z: o ? o.z : null }; });
+    return { d: x.d, p: x.v, w200: w200[k], w50: w50[k], mayer: i != null && d200[i] ? x.v / d200[i] : null, rp: o ? o.rp : null, bp: o ? o.bp : null, mvrv: o ? o.mvrv : null, z: o ? o.z : null }; });
   // vårt risikomål: snitt av prosentilene (kun fortiden) for avstand til 200-ukerslinja, MVRV-Z og Mayer
   const pW = expandingPct(rows.map(r => r.w200 ? Math.log(r.p / r.w200) : null), 104), pZ = expandingPct(rows.map(r => r.z), 104), pM = expandingPct(rows.map(r => r.mayer ? Math.log(r.mayer) : null), 104);
   rows.forEach((r, k) => { const a = [pW[k], pZ[k], pM[k]].filter(v => v != null); r.risk = a.length >= 2 ? a.reduce((s, v) => s + v, 0) / a.length : null; });
@@ -65,19 +69,23 @@ function compute({ btc, spx, gold, oil, cm, wiki, now = Date.now() }) {
   const nowRisk = rows.slice().reverse().find(r => r.risk != null);
   const fl4 = flows.slice(-4), inNow = inPct[inPct.length - 1];
   const now0 = { d: iso(lastD.d), p: sig(lastD.v), weekD: iso(L.d), weekP: sig(L.p), w200: sig(L.w200), vs200: L.w200 ? r3(lastD.v / L.w200 - 1) : null, under30: L.w200 ? sig(L.w200 * 0.7) : null,
-    w50: sig(L.w50), vs50: L.w50 ? r3(lastD.v / L.w50 - 1) : null, rp: o ? sig(o.rp) : null, rpD: o ? iso(o.d) : null, vsRp: o ? r3(lastD.v / o.rp - 1) : null, mvrv: o ? r3(o.mvrv) : null, z: o ? r3(o.z) : null,
+    w50: sig(L.w50), vs50: L.w50 ? r3(lastD.v / L.w50 - 1) : null, rp: o ? sig(o.rp) : null, rpD: o ? iso(o.d) : null, bp: o && o.bp ? sig(o.bp) : null, vsRp: o ? r3(lastD.v / o.rp - 1) : null, mvrv: o ? r3(o.mvrv) : null, z: o ? r3(o.z) : null,
     risk: nowRisk ? r3(nowRisk.risk) : null, red, ...cur, net4w: fl4.length ? Math.round(fl4.reduce((s, f) => s + f.net, 0)) : null, inPct: r3(inNow), ex: flows.length ? flows[flows.length - 1].ex : null,
     ex1y: (() => { const f = flows.filter(x => x.ex != null); if (f.length < 53) return null; return r3(f[f.length - 1].ex / f[f.length - 53].ex - 1); })(),
     wiki4w: wkFull.length ? Math.round(wkFull.slice(-4).reduce((s, x) => s + x.v, 0) / Math.min(4, wkFull.length)) : null, wikiMax: wkFull.length ? Math.max(...wkFull.map(x => x.v)) : null };
   return { built: new Date(now).toISOString(), now: now0, cycles: cyc.map(({ botK, topK, ...c }) => c), atBot, atTop, streaks: streaks.slice(-12), ext,
-    w: rows.map(r => [r.d, sig(r.p), sig(r.w200), sig(r.w50), sig(r.rp), r3(r.z), r3(r.risk), r3(r.mvrv)]),
+    w: rows.map(r => [r.d, sig(r.p), sig(r.w200), sig(r.w50), sig(r.rp), r3(r.z), r3(r.risk), r3(r.mvrv), r.bp ? sig(r.bp) : null]),
     flows: flows.map((f, k) => [f.d, Math.round(f.net / 1e6), f.ex != null ? Math.round(f.ex) : null, r3(inPct[k])]),
-    wiki: wkFull.map(x => [x.d, x.v]), rel, src: { price: 'Bitstamp (dagslukk)', onchain: oc.length ? 'Coin Metrics Community (CapMVRVCur, CapMrktCurUSD, SplyCur, FlowInExUSD, FlowOutExUSD, SplyExNtv)' : null, wiki: wk.length ? 'Wikimedia: sidevisninger av «Bitcoin» på engelsk Wikipedia' : null } };
+    wiki: wkFull.map(x => [x.d, x.v]), rel, src: { price: 'Bitstamp (dagslukk)', onchain: oc.length ? 'Coin Metrics Community (CapMVRVCur, CapMrktCurUSD, SplyCur, FlowInExUSD, FlowOutExUSD, SplyExNtv' + (oc.some(x => x.bp) ? ', TxTfrValDayDst' : '') + ')' : null, wiki: wk.length ? 'Wikimedia: sidevisninger av «Bitcoin» på engelsk Wikipedia' : null } };
 }
 
 // ------------------------------------------------------------------ henting (brukes av events.js)
 async function fetchCM(get) { const out = new Map(); let next = 'https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=CapMVRVCur,CapMrktCurUSD,SplyCur,FlowInExUSD,FlowOutExUSD,SplyExNtv&frequency=1d&page_size=10000&start_time=2010-07-18';
   for (let k = 0; k < 10 && next; k++) { const j = await get(next); for (const x of j.data) { const d = Math.floor(Date.parse(x.time) / DAY); out.set(d, { d, mvrv: +x.CapMVRVCur || null, mcap: +x.CapMrktCurUSD || null, sply: +x.SplyCur || null, inEx: x.FlowInExUSD != null ? +x.FlowInExUSD : null, outEx: x.FlowOutExUSD != null ? +x.FlowOutExUSD : null, exSply: x.SplyExNtv != null ? +x.SplyExNtv : null }); } next = j.next_page_url || null; }
+  // coin days destroyed for Balanced Price – egen forespørsel, så resten virker om denne mangler i gratisnivået
+  try { let nx = 'https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=TxTfrValDayDst&frequency=1d&page_size=10000&start_time=2010-07-18', n = 0;
+    for (let k = 0; k < 10 && nx; k++) { const j = await get(nx); for (const x of j.data) { const o = out.get(Math.floor(Date.parse(x.time) / DAY)); if (o && x.TxTfrValDayDst != null) { o.cdd = +x.TxTfrValDayDst; n++; } } nx = j.next_page_url || null; }
+    console.log('Coin Metrics TxTfrValDayDst', n); } catch (e) { console.log('Coin Metrics TxTfrValDayDst mangler', e.message); }
   return [...out.values()].sort((a, b) => a.d - b.d); }
 async function fetchWiki(get) { const end = new Date().toISOString().slice(0, 10).replace(/-/g, '');
   const j = await get(`https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/Bitcoin/daily/20150701/${end}`);
