@@ -284,6 +284,9 @@ async function main() {
   const CY = require('./cycle.js'); let cm = null;
   try { cm = MOCK ? mock('coinmetrics') : await CY.fetchCM(get); console.log('Coin Metrics', cm.length); } catch (e) { console.log('Coin Metrics mangler', e.message); }
   const out = compute({ assets, macro, cm });
+  // Bitcoin før Bitstamp-dataene starter (juli 2010–aug. 2011): kurs = markedsverdi / antall bitcoins fra Coin Metrics. Eget felt – brukes bare av risikografen,
+  // slik at resten av siden (historikk, sykluser) ikke endres.
+  try { const b0 = assets.BTC && assets.BTC.data[0].d; if (cm && b0) { out.btcPre = cm.filter(x => x.d < b0 && x.mcap > 0 && x.sply > 0).map(x => [x.d, Math.round(x.mcap / x.sply * 1e4) / 1e4]); console.log('BTC før Bitstamp (Coin Metrics)', out.btcPre.length, 'dager'); } } catch (e) { console.log('btcPre mangler', e.message); }
   // Syklus-fanen (on-chain og sosial interesse hentes her, kursene gjenbrukes)
   try { let wiki = null;
     try { wiki = MOCK ? mock('wiki') : await CY.fetchWiki(get); console.log('Wikipedia', wiki.length); } catch (e) { console.log('Wikipedia mangler', e.message); }
