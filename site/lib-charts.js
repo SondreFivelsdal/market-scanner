@@ -67,12 +67,12 @@
       calc: (D, p) => { const T = p.a === 'BTC' ? btcFull(D) : ser(D, p.a); if (!T) return null; const R = riskDaily(T); if (!R) return null; const { t, r } = R, last = r[r.length - 1], conf = { BTC: 9, ETH: 6, XRP: 4, SOL: 3, ADA: 3 }[p.a] || 3;
         if (p.v === 'dca') { const d = dcaSim(T, R); return { panes: [{ h: 0.6, log: true, series: [L('Dynamisk DCA – verdi', pts(d.t, d.dyn), '#26a69a', { w: 2 }), L('Vanlig DCA – verdi', pts(d.t, d.flat), '#9ca3af', { w: 1.5 }), L('Innskutt – vanlig', pts(d.t, d.inv), '#9ca3af', { w: 1, dash: true }), L('Innskutt – dynamisk', pts(d.t, d.invd), '#26a69a', { w: 1, dash: true })] }, { h: 0.4, series: [L('Ukentlig kjøp (×)', pts(d.t, d.mult, v => v > 0 ? '#26a69a' : v < 0 ? '#ef5350' : '#9ca3af'), '#26a69a', { type: 'hist' })], levels: [0] }],
           head: `Fra ${iso(d.t[0])}: dynamisk ${pct(d.dynRet)} på innskutt, vanlig ${pct(d.flatRet)} · i dag: ${dcaRule(last).lab}` }; }
-        const rs = L(`${p.a} risiko`, pts(t, r), '#ff6b4a', { w: 1.6, scale: 'left' }), K = T.t.map(() => 1), Z = T.t.map(() => 0);
+        const rs = L(`${p.a} risiko`, pts(t, r), '#ff6b4a', { w: 1.6, range: [0, 1] }), K = T.t.map(() => 1), Z = T.t.map(() => 0);
         // som Cowen: rødt «selg»-felt fra 0,6 til 1 og grønt «kjøp»-felt fra 0 til 0,4, med en linje for hver 0,1
-        const bandR = L('', pts(T.t, K), '', { type: 'band', base: 0.6, fill: 'rgba(200,40,40,.28)', scale: 'left', quiet: true }), bandG = L('', pts(T.t, Z), '', { type: 'band', base: 0.4, fill: 'rgba(40,170,80,.26)', scale: 'left', quiet: true });
-        const pr = L(`${T.name} (kurs)`, pts(T.t, T.c), '#4c8dff', { w: 1.4 }); // hele kurshistorikken, også før risikoen starter
+        const bandR = L('', pts(T.t, K), '', { type: 'band', base: 0.6, fill: 'rgba(200,40,40,.28)', range: [0, 1], quiet: true }), bandG = L('', pts(T.t, Z), '', { type: 'band', base: 0.4, fill: 'rgba(40,170,80,.26)', range: [0, 1], quiet: true });
+        const pr = L(`${T.name} (kurs)`, pts(T.t, T.c), '#4c8dff', { w: 1.4, scale: 'left' }); // hele kurshistorikken, også før risikoen starter
         const lv = [0.1, 0.2, 0.3, 0.4, 0.6, 0.7, 0.8, 0.9].map(v => ({ v, col: v < 0.5 ? 'rgba(60,200,110,.9)' : 'rgba(239,70,70,.9)', w: 2, title: v < 0.5 ? 'Kjøp' : 'Selg' })).concat([{ v: 0.5, col: 'rgba(160,160,160,.5)', dash: true }]);
-        return { panes: [{ h: 1, log: true, leftTight: true, series: [rs, bandR, bandG, pr], levels: lv }].map(P => (P.series.forEach(x => { if (x.scale === 'left') x.range = [0, 1]; }), P)),
+        return { panes: [{ h: 1, log: false, leftLog: true, rightTight: true, series: [rs, bandR, bandG, pr], levels: lv }], // risiko til høyre (0–1), kurs til venstre (log), som hos Cowen
           head: `Siste ${iso(t[t.length - 1])}: ${nf(last, 3)} · ${dcaRule(last).lab} · sikkerhet ${conf}/9` }; } },
     { id: 'risk_now', cat: 'Risiko', t: 'Nåværende risiko', d: 'Daglig risiko akkurat nå for hver kryptovaluta.', need: ['ev'], src: src.ev,
       desc: 'Siste verdi av den daglige risikoen (se «Daglig risiko med kjøp/selg-bånd») for hver kryptovaluta, med sikkerhet 1–9 etter hvor mange sykluser valutaen har vært gjennom.',
