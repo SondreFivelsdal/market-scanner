@@ -27,6 +27,19 @@
   function overlay(T, starts, days, labels) { return starts.map((d0, k) => { const i0 = at(T, d0 - 1) + 1; if (i0 < 0 || i0 >= T.t.length || T.t[i0] - d0 > 7) return null; const base = T.c[i0], data = [];
       for (let i = i0; i < T.t.length && T.t[i] - T.t[i0] <= days; i++) data.push({ time: (T.t[i] - T.t[i0] + 1) * T0, value: T.c[i] / base });
       return L(labels[k], data, PAL[k % PAL.length], { w: k === starts.length - 1 ? 3 : 2 }); }).filter(Boolean); }
+  // daglig risiko (åpen tilnærming til Cowens risikomål): (ln kurs − ln SMA374) × dag^0,395, skalert til 0–1 over hele historikken
+  const CRYPTO = ['BTC', 'ETH', 'XRP', 'SOL', 'ADA'];
+  function riskDaily(T) { if (T._risk) return T._risk; const N = 374, c = T.c, t = T.t; if (c.length < N + 60) return null; let s2 = 0; const raw = [], tt = [];
+    for (let i = 0; i < c.length; i++) { s2 += c[i]; if (i >= N) s2 -= c[i - N]; if (i >= N - 1) { const ma = s2 / N; raw.push((Math.log(c[i]) - Math.log(ma)) * Math.pow(i + 1, 0.395)); tt.push(t[i]); } }
+    const mn = Math.min(...raw), mx = Math.max(...raw); return (T._risk = { t: tt, r: raw.map(v => (v - mn) / (mx - mn)) }); }
+  const dcaRule = v => v < 0.2 ? { m: 3, lab: 'kjøp 3×' } : v < 0.3 ? { m: 2, lab: 'kjøp 2×' } : v < 0.4 ? { m: 1, lab: 'kjøp 1×' } : v < 0.5 ? { m: 0.5, lab: 'kjøp ½×' } : v < 0.6 ? { m: 0, lab: 'vent' } : v < 0.7 ? { m: -0.05, lab: 'selg litt (5 %)' } : v < 0.8 ? { m: -0.1, lab: 'selg 10 %' } : v < 0.9 ? { m: -0.2, lab: 'selg 20 %' } : { m: -0.3, lab: 'selg 30 %' };
+  // simulering: hver mandag. Vanlig DCA kjøper for 1 hver uke. Dynamisk kjøper for m (×1) når m > 0 – først med kontanter fra tidligere salg, så med nye penger –
+  // og selger m av beholdningen når m < 0 (pengene holdes som kontanter til neste kjøpsområde).
+  function dcaSim(T, R) { const out = { t: [], dyn: [], flat: [], inv: [], invd: [], mult: [] }; let qd = 0, cash = 0, invD = 0, qf = 0, invF = 0;
+    for (let i = 0; i < R.t.length; i++) { const d = R.t[i]; if (new Date(d * DAY).getUTCDay() !== 1) continue; const px = T.c[at(T, d)], m = dcaRule(R.r[i]).m;
+      qf += 1 / px; invF += 1; if (m > 0) { const fromCash = Math.min(cash, m); cash -= fromCash; invD += m - fromCash; qd += m / px; } else if (m < 0 && qd > 0) { cash += qd * -m * px; qd *= 1 + m; }
+      out.t.push(d); out.flat.push(qf * px); out.inv.push(invF); out.dyn.push(qd * px + cash); out.invd.push(invD); out.mult.push(m); }
+    const n = out.t.length - 1; out.dynRet = invD ? out.dyn[n] / invD - 1 : null; out.flatRet = out.flat[n] / invF - 1; return out; }
   const lastPt = s => s && s.data.length ? s.data[s.data.length - 1].value : null;
   const ASSETS = ['BTC', 'ETH', 'XRP', 'SOL', 'ADA', 'SPX', 'NDX', 'OSEBX', 'GOLD', 'SILVER', 'OIL'];
   const actl = (def = 'BTC', list = ASSETS) => ({ k: 'a', lab: 'Marked', type: 'asset', def, list });
@@ -39,6 +52,23 @@
       desc: 'Risikomålet er snittet av tre persentiler, regnet bare med data som var kjent den uka: kursen mot 200-ukerslinja, MVRV-Z og Mayer-multippelen. 0 betyr at alle tre er på sitt laveste historisk, 1 på sitt høyeste.',
       use: 'Lave verdier har historisk vært nær syklusbunner, høye nær topper. Det er en beskrivelse av hvor «strukket» markedet er, ikke et tidspunkt for kjøp eller salg.',
       calc: D => { const r = wcol(D, 6), s = L('Syklusrisiko', pts(r.t, r.v, v => riskCol(v)), '#e0a33a', { w: 2 }); return { panes: [{ h: 0.6, log: true, series: [priceW(D)] }, { h: 0.4, range: [0, 1], series: [s], levels: [0.2, 0.5, 0.8] }], head: `Siste risiko: ${nf(lastPt(s), 2)}` }; } },
+    { id: 'risk_daily', cat: 'Risiko', t: 'Daglig risiko med kjøp/selg-bånd', d: 'Risiko 0–1 dag for dag i Benjamin Cowen-stil, med grønne og røde bånd.', need: ['ev'], src: src.ev,
+      ctl: [actl('BTC', CRYPTO), { k: 'v', lab: 'Vis', type: 'seg', def: 'risk', opts: [['risk', 'Risiko'], ['dca', 'Dynamisk DCA']] }],
+      desc: 'Cowens formel er ikke offentlig. Denne bruker den kjente åpne tilnærmingen: hvor langt kursen ligger over eller under sitt 374-dagers snitt (i log), ganget med en faktor som vokser med tiden (antall dager^0,395) – slik tar den hensyn til at hver syklus har lavere topper enn den forrige. Til slutt skaleres alt til 0–1 med laveste og høyeste verdi i hele historikken. Fordi skaleringen bruker hele historikken, kan gamle verdier flytte seg litt hvis det kommer en ny topp eller bunn. For altcoins er historikken kortere og målet mindre sikkert (se «Sikkerhet»).',
+      use: 'Under 0,4 (grønt) har historisk vært gode områder å kjøpe i, over 0,6 (rødt) gode områder å ta gevinst i. Dynamisk DCA: kjøp mer jo lavere risikoen er (3× under 0,2, 2× under 0,3, 1× under 0,4, ½× under 0,5), ingenting mellom 0,5 og 0,6, og selg litt jo høyere den er over 0,6. «Dynamisk DCA» viser hvordan det hadde gått mot å kjøpe samme beløp hver uke. Ikke et kjøps- eller salgsråd – målet sier hvor strukket markedet er, ikke når det snur.',
+      calc: (D, p) => { const T = ser(D, p.a); if (!T) return null; const R = riskDaily(T); if (!R) return null; const { t, r } = R, last = r[r.length - 1], conf = { BTC: 9, ETH: 6, XRP: 4, SOL: 3, ADA: 3 }[p.a] || 3;
+        if (p.v === 'dca') { const d = dcaSim(T, R); return { panes: [{ h: 0.6, log: true, series: [L('Dynamisk DCA – verdi', pts(d.t, d.dyn), '#26a69a', { w: 2 }), L('Vanlig DCA – verdi', pts(d.t, d.flat), '#9ca3af', { w: 1.5 }), L('Innskutt – vanlig', pts(d.t, d.inv), '#9ca3af', { w: 1, dash: true }), L('Innskutt – dynamisk', pts(d.t, d.invd), '#26a69a', { w: 1, dash: true })] }, { h: 0.4, series: [L('Ukentlig kjøp (×)', pts(d.t, d.mult, v => v > 0 ? '#26a69a' : v < 0 ? '#ef5350' : '#9ca3af'), '#26a69a', { type: 'hist' })], levels: [0] }],
+          head: `Fra ${iso(d.t[0])}: dynamisk ${pct(d.dynRet)} på innskutt, vanlig ${pct(d.flatRet)} · i dag: ${dcaRule(last).lab}` }; }
+        const rs = L(`${p.a} risiko`, pts(t, r, v => riskCol(v)), '#ef5350', { w: 1.6, scale: 'left' }), K = t.map(() => 1), Z = t.map(() => 0);
+        const bandR = Object.assign(L('', pts(t, K), '#ef5350', { type: 'baseline', base: 0.6, scale: 'left', quiet: true })), bandG = Object.assign(L('', pts(t, Z), '#26a69a', { type: 'baseline', base: 0.4, scale: 'left', quiet: true }));
+        const pr = L(`${T.name} (kurs)`, pts(t, t.map(d => T.c[at(T, d)])), 'var(--fg)', { w: 1.2 });
+        return { panes: [{ h: 1, log: true, series: [rs, bandR, bandG, pr], levels: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9] }].map(P => (P.series.forEach(x => { if (x.scale === 'left') x.range = [0, 1]; }), P)),
+          head: `Siste ${iso(t[t.length - 1])}: ${nf(last, 3)} · ${dcaRule(last).lab} · sikkerhet ${conf}/9` }; } },
+    { id: 'risk_now', cat: 'Risiko', t: 'Nåværende risiko', d: 'Daglig risiko akkurat nå for hver kryptovaluta.', need: ['ev'], src: src.ev,
+      desc: 'Siste verdi av den daglige risikoen (se «Daglig risiko med kjøp/selg-bånd») for hver kryptovaluta, med sikkerhet 1–9 etter hvor mange sykluser valutaen har vært gjennom.',
+      use: 'Sammenlign hvor strukket hver valuta er nå. Lav sikkerhet betyr kort historikk – målet kan endre seg mye når nye topper og bunner kommer.',
+      calc: D => { const out = CRYPTO.map(k => { const T = ser(D, k); const R = T && riskDaily(T); return R ? { k, name: T.name, v: R.r[R.r.length - 1] } : null; }).filter(Boolean); if (!out.length) return null;
+        return { kind: 'bars', bars: out.map(x => ({ label: x.k, v: x.v, on: true, col: riskCol(x.v) })), fmt: x => nf(x, 2), head: out.map(x => `${x.k} ${nf(x.v, 2)}`).join(' · ') }; } },
     { id: 'risk_color', cat: 'Risiko', t: 'Kurs fargekodet etter risiko', d: 'Bitcoin-kursen farget fra blått (lav risiko) til rødt (høy).', need: ['cy'], src: src.cy,
       desc: 'Hver uke er farget etter syklusrisikoen den uka: blått nær 0, grønt rundt 0,5, gult og rødt mot 1.', use: 'Viser på ett blikk hvor i syklusen kursen har vært – topper har vært røde, bunner blå.',
       calc: D => { const w = W(D), s = L('Bitcoin', pts(w.map(r => r[0]), w.map(r => r[1]), (v, i) => w[i][6] == null ? '#888' : riskCol(w[i][6])), '#888', { w: 2.5 }); return { panes: [{ h: 1, log: true, series: [s] }], head: `Siste risiko: ${nf(w.length ? w[w.length - 1][6] : null, 2)}` }; } },
