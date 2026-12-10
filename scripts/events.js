@@ -133,6 +133,9 @@ const IMP = { halving: 3, fed_first_hike: 3, fed_first_cut: 3, fed_last_hike: 3,
 // Store børsnoteringer (første handelsdag)
 const IPOS = [['2004-08-19', 'Google'], ['2012-05-18', 'Facebook'], ['2014-09-19', 'Alibaba'], ['2019-05-10', 'Uber'], ['2020-12-09', 'Airbnb'], ['2021-04-14', 'Coinbase'], ['2023-09-14', 'Arm'], ['2026-06-12', 'SpaceX']];
 // Fed: styringsrente (målrente til 2008, øvre grense etter). Én verdi per beslutning.
+// Nylige rentebeslutninger som FRED ikke har fått med ennå (FRED oppdaterer styringsrenta med noen dagers forsinkelse).
+// [dato renta gjelder fra (dagen etter møtet, som i FRED), øvre grense i %]. Brukes bare for dager etter FREDs siste verdi, så listen kan bli liggende.
+const FED_RECENT = [['2026-12-10', 4.25]]; // 9. des. 2026: +0,25 til 4,00–4,25 % (FOMC-uttalelsen)
 function fedChanges(tar, taru) { const s = [...(tar || []).filter(x => !taru || !taru.length || x.d < taru[0].d), ...(taru || [])]; const ch = [];
   for (let i = 1; i < s.length; i++) { const dv = Math.round((s[i].v - s[i - 1].v) * 100) / 100; if (Math.abs(dv) >= 0.05) ch.push({ d: s[i].d, dv, v: s[i].v }); } return ch; }
 function fedEvents(ch, today) { const firstHike = [], firstCut = [], lastHike = [], bigHike = [], bigCut = [];
@@ -173,6 +176,7 @@ function compute({ assets, macro, cm = null, now = Date.now() }) {
   const today = dayOf(now), cat = [];
   const add = (o) => { if (o.dates) o.dates = o.dates.filter(d => d <= today).map(iso); cat.push(o); };
   // Fed
+  if (macro.fedTarU && macro.fedTarU.length) { const last = macro.fedTarU[macro.fedTarU.length - 1].d; for (const [ds, v] of FED_RECENT) { const d = D(ds); if (d > last) { macro.fedTarU.push({ d, v }); console.log('Fed: la til', ds, v, '(ikke i FRED ennå)'); } } }
   const ch = fedChanges(macro.fedTar, macro.fedTarU);
   if (ch.length) { const F = fedEvents(ch, today), L = ch[ch.length - 1];
     add({ id: 'fed_first_hike', cat: 'fed', name: 'Første renteheving i en syklus', syn: ['rate hike', 'renteheving', 'fed hike', 'renteøkning', 'første heving'], desc: 'Fed hever styringsrenta etter minst ett år uten hevinger (eller rett etter kutt). Fra FREDs målrente (DFEDTAR/DFEDTARU), fra 1982.', dates: F.firstHike });
